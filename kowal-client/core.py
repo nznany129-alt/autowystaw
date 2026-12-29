@@ -1,0 +1,194 @@
+"""Logika Kowal Client: ustawienia, Modrinth, logowanie Microsoft, uruchamianie."""
+import hashlib
+import json
+import os
+import subprocess
+import urllib.parse
+import urllib.request
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+import minecraft_launcher_lib as mll
+
+HOME = Path(os.environ.get("APPDATA", str(Path.home()))) / "KowalClient"
+API = "https://api.modrinth.com/v2"
+AGENT = "KowalClient/1.0 (github.com/nznany129-alt/autowystaw)"
+REDIRECT = "http://localhost:8765"
+PERFORMANCE_PACK = ["fabric-api", "sodium", "lithium", "ferrite-core", "immediatelyfast", "entityculling"]
+DEFAULTS = {"version": "1.21.4", "ram": 4, "accent": "Fiolet", "client_id": "", "close_on_start": False}
+
+
+def _write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+def _read(path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def load_settings():
+    return {**DEFAULTS, **_read(HOME / "settings.json")}
+
+
+def save_settings(settings):
+    _write(HOME / "settings.json", settings)
+
+
+# ---------- Modrinth ----------
+
+def _get(url):
+    request = urllib.request.Request(url, headers={"User-Agent": AGENT})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return response.read()
+
+
+def search(query, version):
+    facets = [["project_type:mod"], [f"versions:{version}"], ["categories:fabric"]]
+    params = urllib.parse.urlencode({"query": query, "facets": json.dumps(facets), "limit": 25})
+    return json.loads(_get(f"{API}/search?{params}"))["hits"]
+
+
+def mods_dir(version):
+    path = HOME / "instances" / version / "mods"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def download_mod(project, version, log=print, done=None):
+    """Pobiera mod razem z wymaganymi zaleznosciami i sprawdza sume SHA-512."""
+    done = set() if done is None else done
+    if project in done:
+        return
+    done.add(project)
+    params = urllib.parse.urlencode({"loaders": '["fabric"]', "game_versions": json.dumps([version])})
+    releases = json.loads(_get(f"{API}/project/{urllib.parse.quote(project)}/version?{params}"))
+    if not releases:
+        raise RuntimeError(f"Brak wersji {project} dla {version}")
+    release = next((r for r in releases if r["version_type"] == "release"), releases[0])
+    done.add(release["project_id"])
+    file = next((f for f in release["files"] if f["primary"]), release["files"][0])
+    name = Path(file["filename"]).name
+    if not name.endswith(".jar"):
+        raise RuntimeError(f"Nieoczekiwany plik: {name}")
+
+    # Stara wersja tego samego projektu znika, zeby nie bylo duplikatow
+    folder = mods_dir(version)
+    index_path = folder.parent / "mods.json"
+    index = _read(index_path)
+    old = index.get(release["project_id"])
+    target = folder / name
+    if old != name or not target.exists():
+        log(f"Pobieram {name}")
+        data = _get(file["url"])
+        if hashlib.sha512(data).hexdigest() != file["hashes"]["sha512"]:
+            raise RuntimeError(f"Zla suma kontrolna: {name}")
+        target.write_bytes(data)
+        if old and old != name:
+            (folder / Path(old).name).unlink(missing_ok=True)
+        index[release["project_id"]] = name
+        _write(index_path, index)
+
+    for dependency in release["dependencies"]:
+        if dependency["dependency_type"] == "required" and dependency.get("project_id"):
+            download_mod(dependency["project_id"], version, log, done)
+
+
+# ---------- Logowanie Microsoft ----------
+
+def login(client_id, open_browser):
+    """Logowanie w przegladarce; odpowiedz wraca na localhost."""
+    url, state, verifier = mll.microsoft_account.get_secure_login_data(client_id, REDIRECT)
+    answer = {}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if "code=" in self.path or "error=" in self.path:
+                answer["url"] = REDIRECT + self.path
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write("Wroc do Kowal Client.".encode("utf-8"))
+
+        def log_message(self, *args):
+            pass
+
+    with HTTPServer(("127.0.0.1", 8765), Handler) as server:
+        server.timeout = 1
+        open_browser(url)
+        for _ in range(300):
+            server.handle_request()
+            if answer:
+                break
+    if not answer:
+        raise RuntimeError("Nie dokonczono logowania (limit 5 minut).")
+    code = mll.microsoft_account.parse_auth_code_url(answer["url"], state)
+    return _remember(mll.microsoft_account.complete_login(client_id, None, REDIRECT, code, verifier))
+
+
+def refresh(client_id):
+    token = _read(HOME / "account.json").get("refresh_token")
+    if not token:
+        raise RuntimeError("Najpierw zaloguj sie kontem Microsoft.")
+    return _remember(mll.microsoft_account.complete_refresh(client_id, None, REDIRECT, token))
+
+
+def _remember(account):
+    _write(HOME / "account.json", {k: account[k] for k in ("name", "id", "refresh_token")})
+    return account
+
+
+def saved_account():
+    return _read(HOME / "account.json")
+
+
+def logout():
+    (HOME / "account.json").unlink(missing_ok=True)
+
+
+# ---------- Gra ----------
+
+def _install_fabric(version, directory, log):
+    callback = {"setStatus": log}
+    mll.install.install_minecraft_version(version, directory, callback=callback)
+    loader = mll.mod_loader.get_mod_loader("fabric")
+    return loader.install(version, directory, callback=callback)
+
+
+def play(settings, account, log):
+    """Start z wlasnego launchera. Wymaga konta, na ktorym kupiono Minecrafta."""
+    version = settings["version"]
+    directory = str(HOME / "minecraft")
+    installed = _install_fabric(version, directory, log)
+    game = mods_dir(version).parent
+    options = {
+        "username": account["name"],
+        "uuid": account["id"],
+        "token": account["access_token"],
+        "gameDirectory": str(game),
+        "jvmArguments": [f"-Xmx{int(settings['ram'])}G"],
+        "launcherName": "KowalClient",
+    }
+    command = mll.command.get_minecraft_command(installed, directory, options)
+    log("Uruchamiam gre...")
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    return subprocess.Popen(command, cwd=game, creationflags=flags)
+
+
+def add_to_official_launcher(settings, log):
+    """Dodaje profil z modami do oficjalnego launchera Minecraft."""
+    version = settings["version"]
+    directory = mll.utils.get_minecraft_directory()
+    if not (Path(directory) / "launcher_profiles.json").exists():
+        raise RuntimeError("Uruchom najpierw raz oficjalny Minecraft Launcher.")
+    installed = _install_fabric(version, directory, log)
+    mll.vanilla_launcher.add_vanilla_launcher_profile(directory, {
+        "name": f"Kowal Client {version}",
+        "versionType": "custom",
+        "version": installed,
+        "gameDirectory": str(mods_dir(version).parent),
+        "javaArguments": [f"-Xmx{int(settings['ram'])}G"],
+    })
