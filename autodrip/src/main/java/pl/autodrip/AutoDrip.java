@@ -1,6 +1,9 @@
 package pl.autodrip;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -23,7 +26,11 @@ import org.lwjgl.glfw.GLFW;
 
 /** Po postawieniu dripstone pod klapa sam ja otwiera. */
 public class AutoDrip implements ClientModInitializer {
-    private boolean enabled = true;
+    public static final int[] COLORS = {0xFF8B5CF6, 0xFF3B82F6, 0xFF22C55E, 0xFFEF4444, 0xFFF59E0B, 0xFFEC4899};
+    public static final int RAINBOW = COLORS.length;
+    public static Config CONFIG;
+    public static int drops;
+    private boolean openRequested;
     // Klapa, pod ktora gracz wlasnie stawia dripstone (null = nic)
     private BlockPos trapdoor;
     private int ticks;
@@ -34,13 +41,38 @@ public class AutoDrip implements ClientModInitializer {
     // true = klapa otwarta, czekamy z zamknieciem az dripstone odpadnie
     private boolean closing;
 
+    public static int color() {
+        int index = Math.floorMod(CONFIG.color, COLORS.length + 1);
+        return index == RAINBOW ? Draw.rainbow(0f) : COLORS[index];
+    }
+
     @Override
     public void onInitializeClient() {
+        CONFIG = Config.load();
+        KeyBinding menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "Otworz menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, "AutoDrip"));
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registry) ->
+                dispatcher.register(ClientCommandManager.literal("autodrip").executes(context -> {
+                    openRequested = true;
+                    return 1;
+                })));
+
+        HudRenderCallback.EVENT.register((context, tickCounter) -> {
+            MinecraftClient client = MinecraftClient.getInstance();
+            if (!CONFIG.hud || client.options.hudHidden) return;
+            String text = CONFIG.enabled ? "AutoDrip ON | " + drops : "AutoDrip OFF";
+            int w = client.textRenderer.getWidth(text) + 14;
+            int y = 40; // pod licznikiem AutoCzata
+            Draw.round(context, 5, y, w, 16, 0xD012121C);
+            context.fill(5, y + 3, 7, y + 13, CONFIG.enabled ? color() : 0xFF666677);
+            context.drawTextWithShadow(client.textRenderer, text, 12, y + 4, 0xFFFFFF);
+        });
+
         KeyBinding key = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "Wlacz / wylacz", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, "AutoDrip"));
 
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
-            if (!world.isClient || !enabled || ownClick
+            if (!world.isClient || !CONFIG.enabled || ownClick
                     || !player.getStackInHand(hand).isOf(Items.POINTED_DRIPSTONE)) {
                 return ActionResult.PASS;
             }
@@ -74,11 +106,17 @@ public class AutoDrip implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (key.wasPressed()) {
-                enabled = !enabled;
+                CONFIG.enabled = !CONFIG.enabled;
+                CONFIG.save();
                 if (client.player != null) {
                     client.player.sendMessage(Text.literal(
-                            "[AutoDrip] " + (enabled ? "wlaczony" : "wylaczony")), true);
+                            "[AutoDrip] " + (CONFIG.enabled ? "wlaczony" : "wylaczony")), true);
                 }
+            }
+            while (menuKey.wasPressed()) openRequested = true;
+            if (openRequested && client.player != null) {
+                openRequested = false;
+                client.setScreen(new DripScreen());
             }
             if (trapdoor != null) run(client);
         });
@@ -113,8 +151,8 @@ public class AutoDrip implements ClientModInitializer {
             }
         } else if (closing) {
             boolean fallen = !client.world.getBlockState(trapdoor.down()).isOf(Blocks.POINTED_DRIPSTONE);
-            // Minimum 6 tickow, zeby serwer zdazyl zrzucic dripstone; maksimum 1 sekunda
-            if (ticks >= 20 || (fallen && ticks >= 6)) {
+            // Czekamy, az serwer zrzuci dripstone; w razie laga i tak zamykamy
+            if (ticks >= CONFIG.closeDelay + 14 || (fallen && ticks >= CONFIG.closeDelay)) {
                 BlockState state = client.world.getBlockState(trapdoor);
                 if (state.getBlock() instanceof TrapdoorBlock && state.get(TrapdoorBlock.OPEN)) {
                     click(client);
@@ -124,9 +162,12 @@ public class AutoDrip implements ClientModInitializer {
                 trapdoor = null;
                 restoreSneak(client);
             }
-        } else if (ticks >= 2) {
+        } else if (ticks >= CONFIG.openDelay) {
             if (isReady(client.world.getBlockState(trapdoor))) {
                 click(client);
+                drops++;
+            }
+            if (CONFIG.autoClose) {
                 closing = true;
                 ticks = 0;
             } else {
