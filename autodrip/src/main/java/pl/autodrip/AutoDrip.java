@@ -28,28 +28,45 @@ public class AutoDrip implements ClientModInitializer {
     private BlockPos trapdoor;
     private int ticks;
     private boolean releasing;
+    // true = mod sam kuca, zeby postawic dripstone zamiast otworzyc klape
+    private boolean placing;
+    private boolean ownClick;
 
     @Override
     public void onInitializeClient() {
         KeyBinding key = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "Wlacz / wylacz", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, "AutoDrip"));
 
-        // Zapamietujemy, gdzie gracz stawia dripstone (nic nie blokujemy)
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
-            if (world.isClient && enabled && trapdoor == null
-                    && player.getStackInHand(hand).isOf(Items.POINTED_DRIPSTONE)) {
-                BlockPos above = hit.getBlockPos().offset(hit.getSide()).up();
-                if (isReady(world.getBlockState(above))
-                        && world.getBlockState(above.down()).isAir()) {
-                    trapdoor = above;
-                    ticks = 0;
-                }
+            if (!world.isClient || !enabled || ownClick
+                    || !player.getStackInHand(hand).isOf(Items.POINTED_DRIPSTONE)) {
+                return ActionResult.PASS;
+            }
+            // Trwa sekwencja: kolejne klikniecia nie moga otworzyc klapy za wczesnie
+            if (trapdoor != null) return ActionResult.FAIL;
+
+            BlockPos clicked = hit.getBlockPos();
+            // Zwykly prawy klik od spodu klapy: blokujemy otwarcie i stawiamy sami na kucaka
+            if (!player.isSneaking() && hit.getSide() == Direction.DOWN
+                    && isReady(world.getBlockState(clicked))
+                    && world.getBlockState(clicked.down()).isAir()) {
+                trapdoor = clicked;
+                placing = true;
+                ticks = 0;
+                return ActionResult.FAIL;
+            }
+            // Gracz sam stawia pod klapa (Shift albo klik w sasiedni blok)
+            BlockPos above = clicked.offset(hit.getSide()).up();
+            if (isReady(world.getBlockState(above)) && world.getBlockState(above.down()).isAir()) {
+                trapdoor = above;
+                ticks = 0;
             }
             return ActionResult.PASS;
         });
 
         // Przytrzymany Shift nie moze wrocic w trakcie otwierania
         ClientTickEvents.START_CLIENT_TICK.register(client -> {
+            if (placing) sneak(client, true);
             if (releasing) sneak(client, false);
         });
 
@@ -69,30 +86,51 @@ public class AutoDrip implements ClientModInitializer {
         if (client.player == null || client.world == null || client.interactionManager == null) {
             trapdoor = null;
             releasing = false;
+            placing = false;
             return;
         }
         ticks++;
-        if (!releasing) {
+        if (placing) {
+            sneak(client, true);
+            if (ticks >= 2) {
+                if (client.player.getMainHandStack().isOf(Items.POINTED_DRIPSTONE)) {
+                    click(client);
+                }
+                placing = false;
+                ticks = 0;
+            }
+        } else if (!releasing) {
             if (client.world.getBlockState(trapdoor.down()).isOf(Blocks.POINTED_DRIPSTONE)) {
                 releasing = true;
                 ticks = 0;
                 sneak(client, false);
             } else if (ticks > 5) {
                 trapdoor = null; // dripstone sie nie postawil
+                restoreSneak(client);
             }
         } else if (ticks >= 2) {
             if (isReady(client.world.getBlockState(trapdoor))) {
-                Vec3d point = Vec3d.ofBottomCenter(trapdoor);
-                client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND,
-                        new BlockHitResult(point, Direction.DOWN, trapdoor, false));
-                client.player.swingHand(Hand.MAIN_HAND);
+                click(client);
             }
             releasing = false;
             trapdoor = null;
-            // Wracamy do tego, co gracz faktycznie trzyma
-            if (!client.options.getSneakToggled().getValue()) {
-                sneak(client, isHeld(client, client.options.sneakKey));
-            }
+            restoreSneak(client);
+        }
+    }
+
+    /** Klikniecie w spod klapy */
+    private void click(MinecraftClient client) {
+        ownClick = true;
+        client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND,
+                new BlockHitResult(Vec3d.ofBottomCenter(trapdoor), Direction.DOWN, trapdoor, false));
+        ownClick = false;
+        client.player.swingHand(Hand.MAIN_HAND);
+    }
+
+    /** Wracamy do tego, co gracz faktycznie trzyma */
+    private void restoreSneak(MinecraftClient client) {
+        if (!client.options.getSneakToggled().getValue()) {
+            sneak(client, isHeld(client, client.options.sneakKey));
         }
     }
 
