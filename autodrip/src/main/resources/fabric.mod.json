@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "autodrip",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "name": "AutoDrip",
   "description": "Otwiera klape po postawieniu dripstone.",
   "environment": "client",

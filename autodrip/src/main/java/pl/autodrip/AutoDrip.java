@@ -31,6 +31,8 @@ public class AutoDrip implements ClientModInitializer {
     // true = mod sam kuca, zeby postawic dripstone zamiast otworzyc klape
     private boolean placing;
     private boolean ownClick;
+    // true = klapa otwarta, czekamy z zamknieciem az dripstone odpadnie
+    private boolean closing;
 
     @Override
     public void onInitializeClient() {
@@ -87,6 +89,7 @@ public class AutoDrip implements ClientModInitializer {
             trapdoor = null;
             releasing = false;
             placing = false;
+            closing = false;
             return;
         }
         ticks++;
@@ -108,13 +111,29 @@ public class AutoDrip implements ClientModInitializer {
                 trapdoor = null; // dripstone sie nie postawil
                 restoreSneak(client);
             }
+        } else if (closing) {
+            boolean fallen = !client.world.getBlockState(trapdoor.down()).isOf(Blocks.POINTED_DRIPSTONE);
+            // Minimum 6 tickow, zeby serwer zdazyl zrzucic dripstone; maksimum 1 sekunda
+            if (ticks >= 20 || (fallen && ticks >= 6)) {
+                BlockState state = client.world.getBlockState(trapdoor);
+                if (state.getBlock() instanceof TrapdoorBlock && state.get(TrapdoorBlock.OPEN)) {
+                    click(client);
+                }
+                closing = false;
+                releasing = false;
+                trapdoor = null;
+                restoreSneak(client);
+            }
         } else if (ticks >= 2) {
             if (isReady(client.world.getBlockState(trapdoor))) {
                 click(client);
+                closing = true;
+                ticks = 0;
+            } else {
+                releasing = false;
+                trapdoor = null;
+                restoreSneak(client);
             }
-            releasing = false;
-            trapdoor = null;
-            restoreSneak(client);
         }
     }
 
