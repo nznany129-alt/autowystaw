@@ -3,7 +3,7 @@
   "id": "autodrip",
   "version": "1.0.0",
   "name": "AutoDrip",
-  "description": "Dripstone pod klapa i otwarcie jednym klawiszem.",
+  "description": "Otwiera klape po postawieniu dripstone.",
   "environment": "client",
   "entrypoints": {
     "client": ["pl.autodrip.AutoDrip"]

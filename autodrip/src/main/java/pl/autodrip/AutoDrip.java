@@ -3,6 +3,7 @@ package pl.autodrip;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.TrapdoorBlock;
@@ -12,74 +13,86 @@ import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.item.Items;
 import net.minecraft.text.Text;
+import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 
+/** Po postawieniu dripstone pod klapa sam ja otwiera. */
 public class AutoDrip implements ClientModInitializer {
-    // -1 = nic sie nie dzieje
-    private int step = -1;
-    private BlockHitResult target;
-    private boolean wasSneaking;
+    private boolean enabled = true;
+    // Klapa, pod ktora gracz wlasnie stawia dripstone (null = nic)
+    private BlockPos trapdoor;
+    private int ticks;
+    private boolean releasing;
 
     @Override
     public void onInitializeClient() {
         KeyBinding key = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "Drip pod klapa", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, "AutoDrip"));
+                "Wlacz / wylacz", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, "AutoDrip"));
+
+        // Zapamietujemy, gdzie gracz stawia dripstone (nic nie blokujemy)
+        UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+            if (world.isClient && enabled && trapdoor == null
+                    && player.getStackInHand(hand).isOf(Items.POINTED_DRIPSTONE)) {
+                BlockPos above = hit.getBlockPos().offset(hit.getSide()).up();
+                if (isReady(world.getBlockState(above))
+                        && world.getBlockState(above.down()).isAir()) {
+                    trapdoor = above;
+                    ticks = 0;
+                }
+            }
+            return ActionResult.PASS;
+        });
+
+        // Przytrzymany Shift nie moze wrocic w trakcie otwierania
+        ClientTickEvents.START_CLIENT_TICK.register(client -> {
+            if (releasing) sneak(client, false);
+        });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            boolean pressed = false;
-            while (key.wasPressed()) pressed = true;
-
-            if (client.player == null || client.world == null || client.interactionManager == null) {
-                step = -1;
-                return;
+            while (key.wasPressed()) {
+                enabled = !enabled;
+                if (client.player != null) {
+                    client.player.sendMessage(Text.literal(
+                            "[AutoDrip] " + (enabled ? "wlaczony" : "wylaczony")), true);
+                }
             }
-            if (step >= 0) {
-                run(client);
-            } else if (pressed && client.currentScreen == null) {
-                begin(client);
-            }
+            if (trapdoor != null) run(client);
         });
     }
 
-    private void begin(MinecraftClient client) {
-        if (!client.player.getMainHandStack().isOf(Items.POINTED_DRIPSTONE)) {
-            info(client, "Wez dripstone do reki.");
-            return;
-        }
-        if (!(client.crosshairTarget instanceof BlockHitResult hit)
-                || hit.getType() != HitResult.Type.BLOCK
-                || hit.getSide() != Direction.DOWN
-                || !isReady(client.world.getBlockState(hit.getBlockPos()))
-                || !client.world.getBlockState(hit.getBlockPos().down()).isAir()) {
-            info(client, "Spojrz od dolu na zamknieta klape (dolna polowa bloku).");
-            return;
-        }
-        target = hit;
-        wasSneaking = client.options.sneakKey.isPressed();
-        sneak(client, true);
-        step = 0;
-    }
-
     private void run(MinecraftClient client) {
-        step++;
-        if (step == 2) {
-            // Na kucaka dripstone stawia sie zamiast otwierac klape
-            if (client.player.getMainHandStack().isOf(Items.POINTED_DRIPSTONE)) {
-                click(client);
+        if (client.player == null || client.world == null || client.interactionManager == null) {
+            trapdoor = null;
+            releasing = false;
+            return;
+        }
+        ticks++;
+        if (!releasing) {
+            if (client.world.getBlockState(trapdoor.down()).isOf(Blocks.POINTED_DRIPSTONE)) {
+                releasing = true;
+                ticks = 0;
+                sneak(client, false);
+            } else if (ticks > 5) {
+                trapdoor = null; // dripstone sie nie postawil
             }
-        } else if (step == 3) {
-            sneak(client, false);
-        } else if (step == 5) {
-            boolean placed = client.world.getBlockState(target.getBlockPos().down()).isOf(Blocks.POINTED_DRIPSTONE);
-            if (placed && isReady(client.world.getBlockState(target.getBlockPos()))) {
-                click(client);
+        } else if (ticks >= 2) {
+            if (isReady(client.world.getBlockState(trapdoor))) {
+                Vec3d point = Vec3d.ofBottomCenter(trapdoor);
+                client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND,
+                        new BlockHitResult(point, Direction.DOWN, trapdoor, false));
+                client.player.swingHand(Hand.MAIN_HAND);
             }
-            sneak(client, wasSneaking);
-            step = -1;
+            releasing = false;
+            trapdoor = null;
+            // Wracamy do tego, co gracz faktycznie trzyma
+            if (!client.options.getSneakToggled().getValue()) {
+                sneak(client, isHeld(client, client.options.sneakKey));
+            }
         }
     }
 
@@ -91,9 +104,10 @@ public class AutoDrip implements ClientModInitializer {
                 && state.get(TrapdoorBlock.HALF) == BlockHalf.BOTTOM;
     }
 
-    private void click(MinecraftClient client) {
-        client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, target);
-        client.player.swingHand(Hand.MAIN_HAND);
+    private boolean isHeld(MinecraftClient client, KeyBinding binding) {
+        InputUtil.Key bound = KeyBindingHelper.getBoundKeyOf(binding);
+        return bound.getCategory() == InputUtil.Type.KEYSYM
+                && InputUtil.isKeyPressed(client.getWindow().getHandle(), bound.getCode());
     }
 
     private void sneak(MinecraftClient client, boolean want) {
@@ -104,9 +118,5 @@ public class AutoDrip implements ClientModInitializer {
         } else {
             key.setPressed(want);
         }
-    }
-
-    private void info(MinecraftClient client, String text) {
-        client.player.sendMessage(Text.literal("[AutoDrip] " + text), true);
     }
 }
