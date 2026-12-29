@@ -8,13 +8,23 @@ jobs:
         working-directory: kowal-client
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: gradle build
+        working-directory: kowal-hud
+      - run: cp ../kowal-hud/build/libs/kowal-hud-1.0.0.jar kowal-hud.jar
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt pyinstaller
       - run: python test_core.py
       - run: python app.py --selftest
-      - run: pyinstaller --onefile --windowed --name KowalClient --collect-all customtkinter app.py
+      - run: pyinstaller --onefile --windowed --name KowalClient --collect-all customtkinter --add-data "kowal-hud.jar;." app.py
       - uses: actions/upload-artifact@v4
         with:
           name: kowal-client

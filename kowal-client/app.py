@@ -1,7 +1,9 @@
 """Kowal Client - mroczny launcher Minecraft."""
 import queue
+import random
 import sys
 import threading
+import tkinter
 import webbrowser
 
 import customtkinter as ctk
@@ -101,28 +103,60 @@ class App(ctk.CTk):
     # ---------- Start ----------
     def start_page(self):
         version = self.settings["version"]
-        self.label(self.content, "Witaj w kuzni", 28, bold=True).pack(anchor="w")
-        self.label(self.content, f"Minecraft {version} + Fabric", 13, "#8888a0").pack(anchor="w", pady=(0, 10))
+        hero = tkinter.Canvas(self.content, height=230, bg="#100b14", highlightthickness=0)
+        hero.pack(fill="x")
+        hero.create_text(30, 50, anchor="w", text="KOWAL CLIENT", fill="#ffffff", font=("Segoe UI", 30, "bold"))
+        hero.create_text(32, 90, anchor="w", text=f"Wykuty pod Minecraft {version}", fill="#9a9ab0",
+                         font=("Segoe UI", 12))
+        play = ctk.CTkButton(hero, text="\u25b6  GRAJ", width=230, height=60, corner_radius=8,
+                             font=("Segoe UI", 22, "bold"), fg_color=self.accent, hover_color="#33334a",
+                             bg_color="#100b14", command=self.play)
+        hero.create_window(30, 160, anchor="w", window=play)
+        self.sparks(hero)
 
-        card = self.card()
-        self.label(card, "Konto Microsoft (premium)", 15, bold=True).pack(anchor="w", padx=16, pady=(10, 4))
-        row = ctk.CTkFrame(card, fg_color="transparent")
-        row.pack(anchor="w", padx=16, pady=(0, 10))
-        self.button(row, "Zaloguj", self.login).pack(side="left", padx=(0, 8))
-        self.button(row, "Graj", self.play).pack(side="left", padx=(0, 8))
-        self.button(row, "Wyloguj", self.logout).pack(side="left")
+        row = ctk.CTkFrame(self.content, fg_color="transparent")
+        row.pack(fill="x", pady=10)
+        self.tile(row, "Konto premium", "Logowanie Microsoft", [("Zaloguj", self.login), ("Wyloguj", self.logout)])
+        self.tile(row, "Tryb goscia", "Gra przez oficjalny\nlauncher", [("Dodaj profil", self.official)])
+        self.tile(row, "Paczka FPS", "Sodium, Lithium\ni reszta", [("Zainstaluj", self.pack_fps)])
+        self.label(self.content, "W grze: prawy Shift otwiera edytor Kowal HUD.", 12, "#8888a0").pack(anchor="w")
 
-        card = self.card()
-        self.label(card, "Tryb goscia", 15, bold=True).pack(anchor="w", padx=16, pady=(10, 0))
-        self.label(card, "Bez logowania pobierasz mody. Gre uruchomisz przez oficjalny launcher.",
-                   12, "#8888a0").pack(anchor="w", padx=16)
-        self.button(card, "Dodaj profil do oficjalnego launchera", self.official, 280).pack(anchor="w", padx=16, pady=10)
+    def tile(self, parent, title, text, buttons):
+        frame = ctk.CTkFrame(parent, fg_color=CARD, corner_radius=14)
+        frame.pack(side="left", fill="both", expand=True, padx=4)
+        self.label(frame, title, 15, bold=True).pack(pady=(12, 0))
+        self.label(frame, text, 12, "#8888a0").pack(pady=(0, 8))
+        for name, command in buttons:
+            self.button(frame, name, command, 130).pack(pady=(0, 8))
 
-        card = self.card()
-        self.label(card, "Paczka FPS", 15, bold=True).pack(anchor="w", padx=16, pady=(10, 0))
-        self.label(card, "Fabric API, Sodium, Lithium, FerriteCore, ImmediatelyFast, Entity Culling",
-                   12, "#8888a0").pack(anchor="w", padx=16)
-        self.button(card, "Zainstaluj jednym klikiem", self.pack_fps, 220).pack(anchor="w", padx=16, pady=10)
+    def sparks(self, canvas):
+        """Iskry z kowadla: male czasteczki lecace do gory."""
+        embers = []
+
+        def tick():
+            if not canvas.winfo_exists():
+                return
+            width, height = max(canvas.winfo_width(), 300), int(canvas.cget("height"))
+            if len(embers) < 90:
+                for _ in range(2):
+                    x = random.gauss(width * 0.76, 40)
+                    size = random.uniform(1, 3.5)
+                    color = random.choice([self.accent, "#ffb020", "#ff6a00", "#ffe08a"])
+                    item = canvas.create_oval(x, height, x + size, height + size, fill=color, outline="")
+                    embers.append([item, random.uniform(-1.4, 1.4), random.uniform(-5, -1.5), random.randint(25, 70)])
+            for ember in embers[:]:
+                ember[2] += 0.05
+                ember[3] -= 1
+                canvas.move(ember[0], ember[1] + random.uniform(-0.4, 0.4), ember[2])
+                if ember[3] <= 0:
+                    canvas.delete(ember[0])
+                    embers.remove(ember)
+            canvas.create_text(width * 0.76, height - 45, text="\u2692", fill=self.accent,
+                               font=("Segoe UI", 54), tags="hammer") if not canvas.find_withtag("hammer") else None
+            canvas.tag_raise("hammer")
+            canvas.after(33, tick)
+
+        tick()
 
     def login(self):
         client_id = self.settings["client_id"].strip()

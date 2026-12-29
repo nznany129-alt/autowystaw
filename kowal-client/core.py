@@ -2,6 +2,8 @@
 import hashlib
 import json
 import os
+import shutil
+import sys
 import subprocess
 import urllib.parse
 import urllib.request
@@ -97,6 +99,16 @@ def download_mod(project, version, log=print, done=None):
             download_mod(dependency["project_id"], version, log, done)
 
 
+def install_hud(version, log=print):
+    """Wrzuca wbudowany mod Kowal HUD (tylko 1.21.4) i Fabric API."""
+    bundled = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "kowal-hud.jar"
+    if version != "1.21.4" or not bundled.exists():
+        return False
+    download_mod("fabric-api", version, log)
+    shutil.copyfile(bundled, mods_dir(version) / "kowal-hud.jar")
+    return True
+
+
 # ---------- Logowanie Microsoft ----------
 
 def login(client_id, open_browser):
@@ -162,6 +174,7 @@ def play(settings, account, log):
     """Start z wlasnego launchera. Wymaga konta, na ktorym kupiono Minecrafta."""
     version = settings["version"]
     directory = str(HOME / "minecraft")
+    install_hud(version, log)
     installed = _install_fabric(version, directory, log)
     game = mods_dir(version).parent
     options = {
@@ -184,6 +197,7 @@ def add_to_official_launcher(settings, log):
     directory = mll.utils.get_minecraft_directory()
     if not (Path(directory) / "launcher_profiles.json").exists():
         raise RuntimeError("Uruchom najpierw raz oficjalny Minecraft Launcher.")
+    install_hud(version, log)
     installed = _install_fabric(version, directory, log)
     mll.vanilla_launcher.add_vanilla_launcher_profile(directory, {
         "name": f"Kowal Client {version}",

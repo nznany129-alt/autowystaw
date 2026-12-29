@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "kowalhud",
+  "version": "1.0.0",
+  "name": "Kowal HUD",
+  "description": "HUD Kowal Client.",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["pl.kowal.KowalHud"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.21.4",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
