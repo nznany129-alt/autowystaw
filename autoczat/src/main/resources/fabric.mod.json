@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "autoczat",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "name": "AutoCzat",
   "description": "Automatyczne wiadomosci na czacie.",
   "environment": "client",

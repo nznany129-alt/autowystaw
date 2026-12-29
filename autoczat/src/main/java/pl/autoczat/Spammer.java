@@ -37,6 +37,12 @@ public class Spammer {
         return (ticksLeft + 19) / 20;
     }
 
+    /** 0..1: ile zostalo do nastepnej wiadomosci (do paska) */
+    public float progress() {
+        float total = AutoCzat.CONFIG.seconds * 20f;
+        return Math.max(0f, Math.min(1f, 1f - ticksLeft / total));
+    }
+
     public void tick(MinecraftClient client) {
         if (!running || client.player == null) return;
         // Pauza, gdy edytujesz ustawienia
