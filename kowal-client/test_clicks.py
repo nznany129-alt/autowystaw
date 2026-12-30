@@ -51,11 +51,9 @@ for name in ("\u25b6  GRAJ", "Dodaj profil", "Zainstaluj", "Zaloguj", "Wyloguj",
 # przycisk GRAJ pokazuje stan gry
 assert window.game == "waiting", window.game
 window.game_tick(True)
-wait()
 assert window.play_button.cget("text") == "\u2713 GRA DZIA\u0141A"
 assert window.play_button.cget("state") == "disabled"
 window.game_tick(False)
-wait()
 assert window.play_button.cget("text") == "\u25b6  GRAJ"
 assert not errors, errors
 assert calls.count("official") == 2, calls
