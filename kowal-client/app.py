@@ -2,6 +2,7 @@
 import queue
 import sys
 import threading
+import time
 import webbrowser
 from tkinter import messagebox
 
@@ -27,7 +28,9 @@ class App(ctk.CTk):
         self.geometry("920x660")
         self.minsize(820, 600)
         self.page = "Start"
+        self.game, self.since, self.process, self.play_button = "idle", 0, None, None
         self.build()
+        threading.Thread(target=self.watch_game, daemon=True).start()
         self.after(100, self.pump)
 
     # ---------- watki ----------
@@ -64,6 +67,8 @@ class App(ctk.CTk):
         self.progress.stop()
         self.progress.set(0)
         self.progress.configure(progress_color=BG)
+        if self.game == "starting":  # zadanie skonczylo sie bledem
+            self.set_game("idle")
 
     def fail(self, text):
         self.log(f"Blad: {text}")
@@ -72,6 +77,47 @@ class App(ctk.CTk):
     def done(self, text):
         self.log(text)
         messagebox.showinfo("Kowal Client", text)
+
+    # ---------- stan gry ----------
+    def watch_game(self):
+        while True:
+            try:
+                running = core.game_running()
+                self.jobs.put(lambda r=running: self.game_tick(r))
+            except Exception:  # podglad stanu gry nie moze wywalic programu
+                pass
+            time.sleep(3)
+
+    def set_game(self, state):
+        self.game, self.since = state, time.time()
+        self.refresh_play()
+
+    def game_tick(self, running):
+        if running:
+            if self.game != "running":
+                self.set_game("running")
+                self.log("Minecraft dziala. Milej gry!")
+        elif self.game == "running":
+            self.set_game("idle")
+            self.log("Gra zamknieta.")
+        elif self.game == "launching" and self.process is not None and self.process.poll() is not None:
+            self.set_game("idle")
+            self.fail("Gra zamknela sie zaraz po starcie.")
+        elif self.game == "waiting" and time.time() - self.since > 600:
+            self.set_game("idle")
+
+    def refresh_play(self):
+        if self.play_button is None or not self.play_button.winfo_exists():
+            return
+        text, color, size, state = {
+            "idle": ("\u25b6  GRAJ", self.accent, 24, "normal"),
+            "starting": ("\u23f3 URUCHAMIANIE...", "#4b4b60", 17, "disabled"),
+            "launching": ("\u23f3 URUCHAMIANIE...", "#4b4b60", 17, "disabled"),
+            "waiting": ("KLIKNIJ GRAJ\nW LAUNCHERZE", "#b45309", 16, "normal"),
+            "running": ("\u2713 GRA DZIA\u0141A", "#15803d", 20, "disabled"),
+        }[self.game]
+        self.play_button.configure(text=text, fg_color=color, state=state, font=("Consolas", size, "bold"),
+                                   text_color_disabled="#ffffff")
 
     # ---------- wyglad ----------
     @property
@@ -132,6 +178,8 @@ class App(ctk.CTk):
                              font=("Consolas", 24, "bold"), fg_color=self.accent, hover_color="#33334a",
                              border_width=3, border_color="#ffffff", bg_color="#1d102a", command=self.play)
         hero.create_window(36 * scale, 215 * scale, anchor="w", window=play)
+        self.play_button = play
+        self.refresh_play()
 
         row = ctk.CTkFrame(self.content, fg_color="transparent")
         row.pack(fill="x", pady=8)
@@ -175,14 +223,17 @@ class App(ctk.CTk):
 
         def work():
             account = self.account or core.refresh(settings["client_id"].strip())
-            core.play(settings, account, self.log)
-            return account
+            return account, core.play(settings, account, self.log)
 
-        def started(account):
+        def started(result):
+            account, self.process = result
             self.account = account
+            self.set_game("launching")
             if settings["close_on_start"]:
                 self.destroy()
 
+        if not self.busy:
+            self.set_game("starting")
         self.run(work, started)
 
     def official(self):
@@ -190,12 +241,16 @@ class App(ctk.CTk):
         self.log("Przygotowuje gre, pierwszy raz moze to potrwac kilka minut...")
         def opened(_):
             version = settings["version"]
+            if self.game != "running":
+                self.set_game("waiting")
             if core.open_official_launcher():
                 self.done(f"Otwieram Minecraft Launcher. Wybierz profil Kowal Client {version} i kliknij Graj.\n\n"
                           "Jesli launcher byl juz otwarty, zamknij go i otworz ponownie.")
             else:
                 self.done(f"Profil gotowy. Otworz Minecraft Launcher i wybierz Kowal Client {version}.")
 
+        if not self.busy and self.game != "running":
+            self.set_game("starting")
         self.run(lambda: core.add_to_official_launcher(settings, self.log), opened)
 
     def pack_fps(self):

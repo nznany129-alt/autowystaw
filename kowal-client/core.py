@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import minecraft_launcher_lib as mll
+import psutil
 
 HOME = Path(os.environ.get("APPDATA", str(Path.home()))) / "KowalClient"
 API = "https://api.modrinth.com/v2"
@@ -223,6 +224,20 @@ def open_official_launcher():
         return False
     subprocess.Popen(["explorer.exe", f"shell:AppsFolder\\{app_id}"])
     return True
+
+
+def game_running():
+    """Czy dziala Minecraft z folderem gry Kowal Client (z dowolnego launchera)."""
+    for process in psutil.process_iter(["name"]):
+        if (process.info["name"] or "").lower() not in ("java.exe", "javaw.exe", "java"):
+            continue
+        try:
+            command = " ".join(process.cmdline()).lower().replace("\\", "/")
+        except (psutil.Error, OSError):
+            continue
+        if "kowalclient/instances/" in command:
+            return True
+    return False
 
 
 def add_to_official_launcher(settings, log):

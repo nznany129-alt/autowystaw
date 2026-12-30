@@ -16,6 +16,7 @@ gui.messagebox.showinfo = lambda title, text: popups.append(text)
 core.add_to_official_launcher = lambda *a: calls.append("official")
 core.open_official_launcher = lambda: True
 mod_info.translate = lambda slug, text: "opis"
+core.game_running = lambda: False
 core.download_mod = lambda *a: calls.append("download")
 core.search = lambda *a: [{"title": "Test", "description": "x", "project_id": "test"}]
 
@@ -47,6 +48,15 @@ wait()
 for name in ("\u25b6  GRAJ", "Dodaj profil", "Zainstaluj", "Zaloguj", "Wyloguj", "Mody", "Szukaj",
              "Pobierz", "FPS", "Ustawienia", "Zapisz", "Start"):
     click(name)
+# przycisk GRAJ pokazuje stan gry
+assert window.game == "waiting", window.game
+window.game_tick(True)
+wait()
+assert window.play_button.cget("text") == "\u2713 GRA DZIA\u0141A"
+assert window.play_button.cget("state") == "disabled"
+window.game_tick(False)
+wait()
+assert window.play_button.cget("text") == "\u25b6  GRAJ"
 assert not errors, errors
 assert calls.count("official") == 2, calls
 assert "download" in calls

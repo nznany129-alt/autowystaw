@@ -20,4 +20,6 @@ off = mod_info.set_enabled(mods[0]["path"], False)
 assert off.exists() and off.name.endswith(".disabled")
 assert mod_info.set_enabled(off, True).exists()
 print("tlumaczenie:", mod_info.translate("x", "Adds a minimap to the game.").encode("ascii", "replace"))
+# wykrywanie gry: udawany proces javy z folderem gry w komendzie
+assert core.game_running() is False
 print("OK", len(jars))
