@@ -1,4 +1,5 @@
 """Kowal Client - mroczny launcher Minecraft."""
+import math
 import queue
 import sys
 import threading
@@ -30,6 +31,7 @@ class App(ctk.CTk):
         self.page = "Start"
         self.game, self.since, self.process, self.play_button = "idle", 0, None, None
         self.build()
+        self.fade_in()
         threading.Thread(target=self.watch_game, daemon=True).start()
         self.after(100, self.pump)
 
@@ -116,7 +118,7 @@ class App(ctk.CTk):
             "waiting": ("KLIKNIJ GRAJ\nW LAUNCHERZE", "#b45309", 16, "normal"),
             "running": ("\u2713 GRA DZIA\u0141A", "#15803d", 20, "disabled"),
         }[self.game]
-        self.play_button.configure(text=text, fg_color=color, state=state, font=("Consolas", size, "bold"),
+        self.play_button.configure(text=text, fg_color=color, state=state, font=("Segoe UI", size, "bold"),
                                    text_color_disabled="#ffffff")
 
     # ---------- wyglad ----------
@@ -175,25 +177,49 @@ class App(ctk.CTk):
         hero = Forge(self.content, self.accent, scale, self.settings["version"])
         hero.pack(fill="x")
         play = ctk.CTkButton(hero, text="\u25b6  GRAJ", width=240, height=62, corner_radius=4,
-                             font=("Consolas", 24, "bold"), fg_color=self.accent, hover_color="#33334a",
-                             border_width=3, border_color="#ffffff", bg_color="#1d102a", command=self.play)
-        hero.create_window(36 * scale, 215 * scale, anchor="w", window=play)
+                             font=("Segoe UI", 24, "bold"), fg_color=self.accent, hover_color="#33334a",
+                             border_width=3, border_color="#ffffff", bg_color="#2a1232", command=self.play)
+        hero.create_window(36 * scale, 212 * scale, anchor="w", window=play)
         self.play_button = play
         self.refresh_play()
+        self.pulse()
 
         row = ctk.CTkFrame(self.content, fg_color="transparent")
-        row.pack(fill="x", pady=8)
+        row.pack(fill="both", expand=True, pady=(10, 4))
         self.tile(row, "Konto premium", "Logowanie Microsoft", [("Zaloguj", self.login), ("Wyloguj", self.logout)])
         self.tile(row, "Tryb goscia", "Gra przez oficjalny\nlauncher", [("Dodaj profil", self.official)])
         self.tile(row, "Paczka FPS", "Sodium, Lithium\ni reszta", [("Zainstaluj", self.pack_fps)])
 
     def tile(self, parent, title, text, buttons):
-        frame = ctk.CTkFrame(parent, fg_color=CARD, corner_radius=14)
-        frame.pack(side="left", fill="both", expand=True, padx=4)
-        self.label(frame, title, 15, bold=True).pack(pady=(12, 0))
-        self.label(frame, text, 12, "#8888a0").pack(pady=(0, 8))
+        icon = {"Konto premium": "\u2605", "Tryb goscia": "\u2692", "Paczka FPS": "\u26a1"}.get(title, "\u25c6")
+        frame = ctk.CTkFrame(parent, fg_color=CARD, corner_radius=18, border_width=2, border_color="#26263a")
+        frame.pack(side="left", fill="both", expand=True, padx=5)
+        frame.bind("<Enter>", lambda _: frame.configure(border_color=self.accent))
+        frame.bind("<Leave>", lambda _: frame.configure(border_color="#26263a"))
+        ctk.CTkLabel(frame, text=icon, width=48, height=48, corner_radius=24, fg_color=self.accent,
+                     text_color="#ffffff", font=("Segoe UI Symbol", 22)).pack(pady=(12, 4))
+        self.label(frame, title, 16, "#ffffff", True).pack()
+        self.label(frame, text, 12, "#9696b0").pack(pady=(0, 6))
+        row = ctk.CTkFrame(frame, fg_color="transparent")
+        row.pack(side="bottom", pady=(0, 12))
         for name, command in buttons:
-            self.button(frame, name, command, 130).pack(pady=(0, 8))
+            self.button(row, name, command, 120 if len(buttons) == 1 else 90).pack(side="left", padx=3)
+
+    def pulse(self, step=0):
+        """Delikatnie pulsujaca ramka przycisku GRAJ."""
+        button = self.play_button
+        if button is None or not button.winfo_exists():
+            return
+        f = (math.sin(step / 7) + 1) / 2 if self.game == "idle" else 0
+        base = [int(self.accent[i:i + 2], 16) for i in (1, 3, 5)]
+        mixed = "#" + "".join(f"{int(c + (255 - c) * f):02x}" for c in base)
+        button.configure(border_color=mixed)
+        self.after(60, lambda: self.pulse(step + 1) if button is self.play_button else None)
+
+    def fade_in(self, alpha=0.0):
+        self.attributes("-alpha", min(1.0, alpha))
+        if alpha < 1.0:
+            self.after(20, lambda: self.fade_in(alpha + 0.08))
 
     def login(self):
         client_id = self.settings["client_id"].strip()

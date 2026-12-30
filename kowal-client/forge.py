@@ -1,42 +1,29 @@
-"""Animowana pikselowa kuznia na ekranie startowym."""
+"""Animowana kuznia na ekranie startowym: tlo z scene.py + ruchome elementy."""
+import math
 import random
 import tkinter
 
-WIDTH, HEIGHT = 1000, 290
+from PIL import Image, ImageTk
+
+import scene
 
 
 class Forge(tkinter.Canvas):
     def __init__(self, parent, accent, scale, version):
-        super().__init__(parent, height=int(HEIGHT * scale), bg="#0a0814", highlightthickness=0)
-        self.accent, self.k, self.frame, self.hits = accent, scale, 0, 0
-        self.sparks = []
-        rng = random.Random(7)  # zawsze ten sam krajobraz
-        for i, color in enumerate(("#0a0814", "#0f0b1c", "#150e24", "#1d102a", "#2a122c", "#3a1528")):
-            self.box(0, i * 42, WIDTH, 42, color)
-        self.stars = [self.box(rng.randrange(WIDTH), rng.randrange(130), 2, 2, "#ffffff") for _ in range(60)]
-        # Ksiezyc z pikselowymi kraterami
-        self.box(788, 26, 28, 44, "#e8e4ff")
-        self.box(780, 34, 44, 28, "#e8e4ff")
-        for x, y, size in ((792, 36, 8), (806, 52, 6), (788, 54, 4)):
-            self.box(x, y, size, size, "#b9b3d6")
-        for color, base, low, high in (("#1a1024", 250, 3, 9), ("#110a18", 260, 1, 5)):
-            for x in range(0, WIDTH, 20):
-                top = base - rng.randint(low, high) * 10
-                self.box(x, top, 20, HEIGHT - top, color)
-        self.lava = [self.box(x, 262, 20, 28, "#ff6a00") for x in range(0, WIDTH, 20)]
-
-        # Kowadlo
-        for x, y, w, h, color in ((560, 190, 150, 24, "#8b8ba3"), (530, 196, 30, 12, "#8b8ba3"),
-                                  (560, 190, 150, 6, "#c4c4d8"), (600, 214, 70, 26, "#5c5c72"),
-                                  (575, 240, 120, 22, "#44445a")):
-            self.box(x, y, w, h, color)
-        self.handle = self.create_line(0, 0, 0, 0, fill="#8a5a2b", width=9 * scale)
-        self.head = self.create_polygon(0, 0, 0, 0, 0, 0, fill="#b8b8cc", outline=accent, width=3 * scale)
-
-        self.text(32, 34, "KOWAL", 40, "#ffffff")
-        self.text(36, 90, "C L I E N T", 16, accent)
-        self.text(36, 122, f"Wykuty pod Minecraft {version}", 11, "#a8a0bc")
-        self.counter = self.text(36, 146, "Kliknij kowadlo!", 10, "#776f8c")
+        super().__init__(parent, height=int(scene.H * scale), bg="#0b0b10", highlightthickness=0)
+        self.accent, self.k, self.frame, self.hits, self.time = accent, scale, 0, 0, 0
+        self.sparks, self.meteors = [], []
+        picture = scene.render(accent, version)
+        size = (int(scene.W * scale), int(scene.H * scale))
+        self.photo = ImageTk.PhotoImage(picture.resize(size, Image.LANCZOS), master=self)
+        self.create_image(0, 0, anchor="nw", image=self.photo)
+        rng = random.Random(3)
+        self.stars = [self.box(rng.randrange(240, 1000), rng.randrange(120), 2, 2, "#ffffff") for _ in range(22)]
+        self.lava = [self.box(x, 266, 17, 24, "#ff6a00") for x in range(0, scene.W, 16)]
+        self.handle = self.create_line(0, 0, 0, 0, fill="#8a5a2b", width=9 * scale, capstyle="round")
+        self.head = self.create_polygon(0, 0, 0, 0, 0, 0, fill="#c9c9dc", outline=accent, width=3 * scale)
+        self.counter = self.create_text(615 * scale, 30 * scale, text="Kliknij kowadło!", fill="#cfc6e6",
+                                        font=("Segoe UI", 10, "bold"))
         self.bind("<Button-1>", self.click)
         self.tick()
 
@@ -44,18 +31,15 @@ class Forge(tkinter.Canvas):
         k = self.k
         return self.create_rectangle(x * k, y * k, (x + w) * k, (y + h) * k, fill=color, width=0)
 
-    def text(self, x, y, value, size, color):
-        return self.create_text(x * self.k, y * self.k, anchor="nw", text=value, fill=color,
-                                font=("Consolas", size, "bold"))
-
     def burst(self, amount):
         for _ in range(amount):
-            item = self.box(628, 186, random.choice((3, 4, 5)), random.choice((3, 4)),
-                            random.choice((self.accent, "#ffb020", "#ff6a00", "#ffe9a8")))
-            self.sparks.append([item, random.uniform(-7, 7), random.uniform(-9, -2), random.randint(18, 40)])
+            size = random.choice((2, 3, 4, 5))
+            item = self.box(628, 186, size, size,
+                            random.choice((self.accent, "#ffd060", "#ff7a10", "#fff3c4")))
+            self.sparks.append([item, random.uniform(-8, 8), random.uniform(-10, -2), random.randint(18, 44), 0.6])
 
     def click(self, event):
-        if 520 * self.k <= event.x <= 720 * self.k and 150 * self.k <= event.y <= 265 * self.k:
+        if 515 * self.k <= event.x <= 715 * self.k and 150 * self.k <= event.y <= 268 * self.k:
             self.hits += 1
             self.frame = 38  # od razu uderzenie
             self.itemconfigure(self.counter, text=f"Wykute uderzenia: {self.hits}")
@@ -63,32 +47,60 @@ class Forge(tkinter.Canvas):
     def hammer(self, angle):
         """angle: 0 = na kowadle, 1 = w gorze"""
         k = self.k
-        x, y = 628 + 70 * angle, 178 - 90 * angle
-        self.coords(self.handle, x * k, y * k, 760 * k, 150 * k)
-        points = (x - 26, y - 20, x + 26, y - 20, x + 26, y + 12, x - 26, y + 12)
+        x, y = 628 + 60 * angle, 176 - 92 * angle
+        self.coords(self.handle, x * k, y * k, 748 * k, 156 * k)
+        points = (x - 27, y - 19, x + 27, y - 19, x + 27, y + 13, x - 27, y + 13)
         self.coords(self.head, *[p * k for p in points])
 
     def tick(self):
         if not self.winfo_exists():
             return
-        self.frame = (self.frame + 1) % 45
-        # 0-35: zamach w gore, 36-40: szybkie uderzenie, potem odpoczynek
-        if self.frame <= 35:
+        self.time += 1
+        self.frame = (self.frame + 1) % 50
+        if self.frame <= 35:  # zamach, potem szybkie uderzenie
             self.hammer(min(1.0, self.frame / 30))
         elif self.frame <= 40:
             self.hammer(max(0.0, 1 - (self.frame - 35) / 4))
         if self.frame == 39:
-            self.burst(35)
+            self.burst(45)
+
+        if self.time % 3 == 0:  # zar unosi sie nad lawa
+            size = random.choice((2, 2, 3))
+            item = self.box(random.randrange(scene.W), 266, size, size, random.choice(("#ffb020", "#ff6a00")))
+            self.sparks.append([item, random.uniform(-0.5, 0.5), random.uniform(-2, -0.8), 60, 0])
+        if self.time % 6 == 0:  # dym z komina
+            x = 878 + random.randint(-2, 6)
+            item = self.create_oval(x * self.k, 112 * self.k, (x + 12) * self.k, 124 * self.k,
+                                    fill="#4a3a5c", width=0, stipple="gray25")
+            self.sparks.append([item, random.uniform(0.2, 0.9), -0.9, 55, 0])
+        if self.time % 140 == 20:  # spadajaca gwiazda
+            x, y = random.randrange(300, 900), random.randrange(10, 60)
+            item = self.create_line(x * self.k, y * self.k, (x + 40) * self.k, (y - 16) * self.k,
+                                    fill="#ffffff", width=2)
+            self.meteors.append([item, 22])
+
         for spark in self.sparks[:]:
-            spark[2] += 0.6
+            spark[2] += spark[4]
             spark[3] -= 1
             self.move(spark[0], spark[1] * self.k, spark[2] * self.k)
             if spark[3] <= 0:
                 self.delete(spark[0])
                 self.sparks.remove(spark)
-        if self.frame % 5 == 0:
-            for item in self.lava:
-                self.itemconfigure(item, fill=random.choice(("#ff6a00", "#ff8c1a", "#e84d00", "#ffb020")))
-            for item in random.sample(self.stars, 12):
-                self.itemconfigure(item, fill=random.choice(("#ffffff", "#6b6485")))
+        for meteor in self.meteors[:]:
+            meteor[1] -= 1
+            self.move(meteor[0], -12 * self.k, 5 * self.k)
+            if meteor[1] <= 0:
+                self.delete(meteor[0])
+                self.meteors.remove(meteor)
+
+        if self.time % 3 == 0:  # fala na lawie
+            colors = ("#c93c00", "#e84d00", "#ff6a00", "#ff8c1a", "#ffb020", "#ffd060")
+            for i, item in enumerate(self.lava):
+                wave = math.sin(i * 0.55 + self.time * 0.09) + math.sin(i * 0.21 - self.time * 0.05)
+                self.itemconfigure(item, fill=colors[min(5, int((wave + 2) * 1.5))])
+                x1, _, x2, y2 = self.coords(item)
+                self.coords(item, x1, (267 + wave * 3) * self.k, x2, y2)
+        if self.time % 5 == 0:
+            for item in random.sample(self.stars, 6):
+                self.itemconfigure(item, fill=random.choice(("#ffffff", "#8a80ad", "#cfc6e6")))
         self.after(33, self.tick)
