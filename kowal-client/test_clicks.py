@@ -7,6 +7,7 @@ import customtkinter as ctk
 
 import app as gui
 import core
+import mod_info
 
 core.HOME = Path(tempfile.mkdtemp())
 errors, popups, calls = [], [], []
@@ -14,6 +15,7 @@ gui.messagebox.showerror = lambda title, text: errors.append(text)
 gui.messagebox.showinfo = lambda title, text: popups.append(text)
 core.add_to_official_launcher = lambda *a: calls.append("official")
 core.open_official_launcher = lambda: True
+mod_info.translate = lambda slug, text: "opis"
 core.download_mod = lambda *a: calls.append("download")
 core.search = lambda *a: [{"title": "Test", "description": "x", "project_id": "test"}]
 
@@ -43,7 +45,7 @@ def click(text):
 
 wait()
 for name in ("\u25b6  GRAJ", "Dodaj profil", "Zainstaluj", "Zaloguj", "Wyloguj", "Mody", "Szukaj",
-             "Pobierz", "Ustawienia", "Zapisz", "Start"):
+             "Pobierz", "FPS", "Ustawienia", "Zapisz", "Start"):
     click(name)
 assert not errors, errors
 assert calls.count("official") == 2, calls

@@ -11,4 +11,13 @@ for slug in core.PERFORMANCE_PACK:
 jars = list(core.mods_dir("1.21.4").glob("*.jar"))
 assert len(jars) >= len(core.PERFORMANCE_PACK), jars
 assert core.load_settings()["version"] == "1.21.4"
+import mod_info
+
+mods = mod_info.installed("1.21.4")
+assert len(mods) == len(jars) and all(m["icon_url"] for m in mods if m["slug"] == "sodium"), mods
+assert mod_info.icon(next(m for m in mods if m["slug"] == "sodium")["icon_url"]) is not None
+off = mod_info.set_enabled(mods[0]["path"], False)
+assert off.exists() and off.name.endswith(".disabled")
+assert mod_info.set_enabled(off, True).exists()
+print("tlumaczenie:", mod_info.translate("x", "Adds a minimap to the game.").encode("ascii", "replace"))
 print("OK", len(jars))

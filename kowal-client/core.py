@@ -49,9 +49,11 @@ def _get(url):
         return response.read()
 
 
-def search(query, version):
+def search(query, version, category=""):
     facets = [["project_type:mod"], [f"versions:{version}"], ["categories:fabric"]]
-    params = urllib.parse.urlencode({"query": query, "facets": json.dumps(facets), "limit": 25})
+    if category:
+        facets.append([f"categories:{category}"])
+    params = urllib.parse.urlencode({"query": query, "facets": json.dumps(facets), "limit": 20, "index": "relevance" if query else "downloads"})
     return json.loads(_get(f"{API}/search?{params}"))["hits"]
 
 
@@ -90,6 +92,9 @@ def download_mod(project, version, log=print, done=None):
         if hashlib.sha512(data).hexdigest() != file["hashes"]["sha512"]:
             raise RuntimeError(f"Zla suma kontrolna: {name}")
         target.write_bytes(data)
+        (folder / f"{name}.disabled").unlink(missing_ok=True)
+        if old:
+            (folder / f"{Path(old).name}.disabled").unlink(missing_ok=True)
         if old and old != name:
             (folder / Path(old).name).unlink(missing_ok=True)
         index[release["project_id"]] = name
@@ -106,6 +111,8 @@ def install_hud(version, log=print):
     if version != "1.21.4" or not bundled.exists():
         return False
     download_mod("fabric-api", version, log)
+    if (mods_dir(version) / "kowal-hud.jar.disabled").exists():
+        return False
     shutil.copyfile(bundled, mods_dir(version) / "kowal-hud.jar")
     return True
 

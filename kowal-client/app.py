@@ -9,6 +9,7 @@ import customtkinter as ctk
 
 import core
 from forge import Forge
+import mods_page
 
 ACCENTS = {"Fiolet": "#7c3aed", "Krew": "#b91c1c", "Lawa": "#ea580c",
            "Toksyk": "#15803d", "Lod": "#0369a1"}
@@ -209,59 +210,7 @@ class App(ctk.CTk):
 
     # ---------- Mody ----------
     def mods_page(self):
-        version = self.settings["version"]
-        tabs = ctk.CTkTabview(self.content, fg_color=PANEL, segmented_button_selected_color=self.accent)
-        tabs.pack(fill="both", expand=True)
-        find = tabs.add("Modrinth")
-        installed = tabs.add("Zainstalowane")
-
-        row = ctk.CTkFrame(find, fg_color="transparent")
-        row.pack(fill="x")
-        entry = ctk.CTkEntry(row, placeholder_text="Szukaj moda...", height=34)
-        entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
-        results = ctk.CTkScrollableFrame(find, fg_color=PANEL)
-        results.pack(fill="both", expand=True, pady=(8, 0))
-
-        def fill(hits):
-            if not results.winfo_exists():
-                return
-            for child in results.winfo_children():
-                child.destroy()
-            for hit in hits:
-                item = ctk.CTkFrame(results, fg_color=CARD, corner_radius=10)
-                item.pack(fill="x", pady=3)
-                self.button(item, "Pobierz", lambda h=hit: self.get_mod(h), 90).pack(side="right", padx=10)
-                self.label(item, hit["title"], 14, bold=True).pack(anchor="w", padx=12, pady=(6, 0))
-                self.label(item, hit["description"][:75], 11, "#8888a0").pack(anchor="w", padx=12, pady=(0, 6))
-            self.log(f"Znaleziono: {len(hits)}")
-
-        def do_search(*_):
-            text = entry.get()
-            self.run(lambda: core.search(text, version), fill)
-
-        entry.bind("<Return>", do_search)
-        self.button(row, "Szukaj", do_search, 100).pack(side="left")
-
-        files = ctk.CTkScrollableFrame(installed, fg_color=PANEL)
-        files.pack(fill="both", expand=True)
-
-        def refresh_files():
-            for child in files.winfo_children():
-                child.destroy()
-            for path in sorted(core.mods_dir(version).glob("*.jar")):
-                item = ctk.CTkFrame(files, fg_color=CARD)
-                item.pack(fill="x", pady=2)
-                self.label(item, path.name).pack(side="left", padx=12, pady=6)
-                self.button(item, "Usun", lambda p=path: (p.unlink(missing_ok=True), refresh_files()),
-                            70).pack(side="right", padx=8)
-
-        refresh_files()
-        tabs.configure(command=refresh_files)
-
-    def get_mod(self, hit):
-        version = self.settings["version"]
-        self.run(lambda: core.download_mod(hit["project_id"], version, self.log),
-                 lambda _: self.done(f"Zainstalowano {hit['title']}."))
+        mods_page.build(self, PANEL, CARD)
 
     # ---------- Ustawienia ----------
     def settings_page(self):
