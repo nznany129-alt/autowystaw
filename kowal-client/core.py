@@ -7,6 +7,7 @@ import sys
 import subprocess
 import urllib.parse
 import urllib.request
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -166,8 +167,13 @@ def logout():
 def _install_fabric(version, directory, log):
     callback = {"setStatus": log}
     mll.install.install_minecraft_version(version, directory, callback=callback)
+    # Instalator Fabrica potrzebuje Javy: bierzemy te pobrana razem z gra, nie z systemu
+    info = json.loads((Path(directory) / "versions" / version / f"{version}.json").read_text(encoding="utf-8"))
+    java = mll.runtime.get_executable_path(info["javaVersion"]["component"], directory)
+    if not java:
+        raise RuntimeError("Nie udalo sie pobrac Javy dla gry.")
     loader = mll.mod_loader.get_mod_loader("fabric")
-    return loader.install(version, directory, callback=callback)
+    return loader.install(version, directory, callback=callback, java=java)
 
 
 def play(settings, account, log):
@@ -192,17 +198,28 @@ def play(settings, account, log):
 
 
 def add_to_official_launcher(settings, log):
-    """Dodaje profil z modami do oficjalnego launchera Minecraft."""
+    """Dodaje profil z modami do oficjalnego launchera (takze wersji ze Sklepu Microsoft)."""
     version = settings["version"]
     directory = mll.utils.get_minecraft_directory()
-    if not (Path(directory) / "launcher_profiles.json").exists():
-        raise RuntimeError("Uruchom najpierw raz oficjalny Minecraft Launcher.")
+    names = ("launcher_profiles.json", "launcher_profiles_microsoft_store.json")
+    files = [Path(directory) / name for name in names if (Path(directory) / name).exists()]
+    if not files:
+        raise RuntimeError("Uruchom najpierw raz oficjalny Minecraft Launcher i go zamknij.")
     install_hud(version, log)
     installed = _install_fabric(version, directory, log)
-    mll.vanilla_launcher.add_vanilla_launcher_profile(directory, {
-        "name": f"Kowal Client {version}",
-        "versionType": "custom",
-        "version": installed,
-        "gameDirectory": str(mods_dir(version).parent),
-        "javaArguments": [f"-Xmx{int(settings['ram'])}G"],
-    })
+    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    for path in files:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        shutil.copyfile(path, path.with_name(path.name + ".kopia"))
+        # Staly klucz: kolejne klikniecia nie mnoza profili
+        data.setdefault("profiles", {})[f"kowal-client-{version}"] = {
+            "name": f"Kowal Client {version}",
+            "type": "custom",
+            "icon": "Furnace",
+            "lastVersionId": installed,
+            "gameDir": str(mods_dir(version).parent),
+            "javaArgs": f"-Xmx{int(settings['ram'])}G",
+            "created": now,
+            "lastUsed": now,
+        }
+        _write(path, data)

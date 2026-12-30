@@ -24,6 +24,8 @@ jobs:
       - run: pip install -r requirements.txt pyinstaller
       - run: python test_core.py
       - run: python app.py --selftest
+      - run: python test_clicks.py
+      - run: python test_install.py
       - run: pyinstaller --onefile --windowed --name KowalClient --collect-all customtkinter --add-data "kowal-hud.jar;." app.py
       - uses: actions/upload-artifact@v4
         with:

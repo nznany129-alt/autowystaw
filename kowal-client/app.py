@@ -5,6 +5,7 @@ import sys
 import threading
 import tkinter
 import webbrowser
+from tkinter import messagebox
 
 import customtkinter as ctk
 
@@ -43,6 +44,7 @@ class App(ctk.CTk):
             self.log("Poczekaj, trwa poprzednie zadanie.")
             return
         self.busy = True
+        self.progress.start()
 
         def task():
             try:
@@ -50,11 +52,24 @@ class App(ctk.CTk):
                 if then:
                     self.jobs.put(lambda: then(result))
             except Exception as error:  # pokazujemy blad zamiast zamykac program
-                self.log(f"Blad: {type(error).__name__} {error}")
+                self.fail(f"{type(error).__name__}: {error}")
             finally:
                 self.busy = False
+                self.jobs.put(self.idle)
 
         threading.Thread(target=task, daemon=True).start()
+
+    def idle(self):
+        self.progress.stop()
+        self.progress.set(0)
+
+    def fail(self, text):
+        self.log(f"Blad: {text}")
+        self.jobs.put(lambda: messagebox.showerror("Kowal Client", text))
+
+    def done(self, text):
+        self.log(text)
+        messagebox.showinfo("Kowal Client", text)
 
     # ---------- wyglad ----------
     @property
@@ -87,6 +102,11 @@ class App(ctk.CTk):
         right.pack(side="right", fill="both", expand=True)
         self.status = self.label(right, "Gotowy.", 12, "#8888a0")
         self.status.pack(side="bottom", anchor="w", padx=20, pady=8)
+        self.progress = ctk.CTkProgressBar(right, height=6, mode="indeterminate", progress_color=self.accent)
+        self.progress.pack(side="bottom", fill="x", padx=20)
+        self.progress.set(0)
+        if self.busy:
+            self.progress.start()
         self.content = ctk.CTkFrame(right, fg_color=BG)
         self.content.pack(fill="both", expand=True, padx=20, pady=(20, 0))
         {"Start": self.start_page, "Mody": self.mods_page, "Ustawienia": self.settings_page}[self.page]()
@@ -161,7 +181,8 @@ class App(ctk.CTk):
     def login(self):
         client_id = self.settings["client_id"].strip()
         if not client_id:
-            self.log("Wpisz Client ID aplikacji Microsoft w Ustawieniach.")
+            self.done("Logowanie w Kowal Client wymaga Client ID (Ustawienia).\n\n"
+                      "Bez niego kliknij GRAJ: dodam profil do oficjalnego Minecraft Launchera.")
             return
         self.log("Dokoncz logowanie w przegladarce...")
         self.run(lambda: core.login(client_id, webbrowser.open), self.logged_in)
@@ -178,8 +199,9 @@ class App(ctk.CTk):
 
     def play(self):
         settings = dict(self.settings)
-        if not core.saved_account():
-            self.log("Do gry z tego okna potrzebne jest konto Microsoft z Minecraftem.")
+        if not core.saved_account() or not settings["client_id"].strip():
+            # Bez logowania: gra startuje z oficjalnego launchera
+            self.official()
             return
 
         def work():
@@ -196,8 +218,10 @@ class App(ctk.CTk):
 
     def official(self):
         settings = dict(self.settings)
+        self.log("Przygotowuje gre, pierwszy raz moze to potrwac kilka minut...")
         self.run(lambda: core.add_to_official_launcher(settings, self.log),
-                 lambda _: self.log("Gotowe. W Minecraft Launcherze wybierz profil Kowal Client."))
+                 lambda _: self.done("Gotowe. Zamknij i otworz Minecraft Launcher, "
+                                     f"wybierz profil Kowal Client {settings['version']} i kliknij Graj."))
 
     def pack_fps(self):
         version = self.settings["version"]
@@ -207,7 +231,7 @@ class App(ctk.CTk):
             for slug in core.PERFORMANCE_PACK:
                 core.download_mod(slug, version, self.log, done)
 
-        self.run(work, lambda _: self.log("Paczka FPS zainstalowana."))
+        self.run(work, lambda _: self.done("Paczka FPS zainstalowana."))
 
     # ---------- Mody ----------
     def mods_page(self):
@@ -263,7 +287,7 @@ class App(ctk.CTk):
     def get_mod(self, hit):
         version = self.settings["version"]
         self.run(lambda: core.download_mod(hit["project_id"], version, self.log),
-                 lambda _: self.log(f"Zainstalowano {hit['title']}."))
+                 lambda _: self.done(f"Zainstalowano {hit['title']}."))
 
     # ---------- Ustawienia ----------
     def settings_page(self):
