@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 os.environ["APPDATA"] = tempfile.mkdtemp()
 os.environ["PATH"] = os.pathsep.join(p for p in os.environ["PATH"].split(os.pathsep)
@@ -26,7 +27,7 @@ for name in ("launcher_profiles.json", "launcher_profiles_microsoft_store.json")
 
 # Przycisk GRAJ: sprawdzamy komende startu bez odpalania gry
 started = []
-core.subprocess.Popen = lambda command, **kwargs: started.append(command)
+core.subprocess = SimpleNamespace(Popen=lambda command, **kwargs: started.append(command))
 core.play(settings, {"name": "Test", "id": "0" * 32, "access_token": "test"}, lambda text: None)
 assert Path(started[0][0]).exists(), started[0][0]
 print("OK instalacja")
