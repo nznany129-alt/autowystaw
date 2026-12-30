@@ -1,4 +1,4 @@
-"""Zrzut ekranu startowego do logu (podglad wygladu)."""
+"""Zrzut ekranu zakladki Mody do logu (podglad wygladu)."""
 import base64
 import io
 
@@ -22,5 +22,6 @@ def shot():
     window.destroy()
 
 
-window.after(2250, shot)
+window.after(1000, lambda: window.show("Mody"))
+window.after(15000, shot)
 window.mainloop()
