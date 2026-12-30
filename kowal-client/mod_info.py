@@ -15,6 +15,7 @@ import core
 # Recznie napisane opisy popularnych modow (bez tlumaczenia z internetu)
 POLISH = {
     "sodium": "Mocno zwiększa FPS dzięki nowemu silnikowi renderowania.",
+    "autoczat": core.KOWAL_MODS[0]["description"],
     "fabric-api": "Biblioteka wymagana przez większość modów Fabric.",
     "lithium": "Przyspiesza logikę gry bez zmiany rozgrywki.",
     "ferrite-core": "Zmniejsza zużycie pamięci RAM.",
@@ -88,6 +89,13 @@ def icon(url):
         return None
 
 
+def own_icon(mod):
+    try:
+        return _open_image(core.resource(f"mods/{mod['slug']}.png").read_bytes())
+    except OSError:
+        return None
+
+
 def installed(version):
     """Lista zainstalowanych plikow z nazwa, opisem i ikonka."""
     folder = core.mods_dir(version)
@@ -109,6 +117,9 @@ def installed(version):
             mod.update({k: project.get(k) for k in ("title", "description", "slug", "icon_url")})
         else:
             _read_jar(path, mod)
+        for own in core.KOWAL_MODS:
+            if name == own["file"]:
+                mod["image"] = own_icon(own)
         result.append(mod)
     return result
 

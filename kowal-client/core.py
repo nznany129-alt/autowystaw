@@ -106,6 +106,35 @@ def download_mod(project, version, log=print, done=None):
             download_mod(dependency["project_id"], version, log, done)
 
 
+def resource(name):
+    """Plik dolaczony do programu."""
+    return Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / name
+
+
+# Wlasne mody Kowal Client (tylko Minecraft 1.21.4)
+KOWAL_MODS = [{
+    "project_id": "kowal:autoczat",
+    "slug": "autoczat",
+    "file": "autoczat.jar",
+    "title": "AutoCzat",
+    "description": "Sam wysyła na czacie dwie Twoje wiadomości co kilka sekund. J: menu, H: start i stop.",
+}]
+
+
+def kowal_installed(mod, version):
+    folder = mods_dir(version)
+    return (folder / mod["file"]).exists() or (folder / (mod["file"] + ".disabled")).exists()
+
+
+def install_kowal_mod(mod, version, log=print):
+    if version != "1.21.4":
+        raise RuntimeError("Ten mod działa tylko na Minecraft 1.21.4. Zmień wersję w Ustawieniach.")
+    download_mod("fabric-api", version, log)
+    folder = mods_dir(version)
+    shutil.copyfile(resource(f"mods/{mod['file']}"), folder / mod["file"])
+    (folder / (mod["file"] + ".disabled")).unlink(missing_ok=True)
+
+
 def install_hud(version, log=print):
     """Wrzuca wbudowany mod Kowal HUD (tylko 1.21.4) i Fabric API."""
     bundled = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "kowal-hud.jar"

@@ -6,7 +6,7 @@ import customtkinter as ctk
 import core
 import mod_info
 
-CATEGORIES = [("Popularne", ""), ("FPS", "optimization"), ("Przydatne", "utility"),
+CATEGORIES = [("Popularne", ""), ("\u2692 Kowal", "kowal"), ("FPS", "optimization"), ("Przydatne", "utility"),
               ("Dekoracje", "decoration"), ("Przygoda", "adventure"), ("Świat", "worldgen"), ("Magia", "magic")]
 POOL = ThreadPoolExecutor(max_workers=6)
 
@@ -83,9 +83,10 @@ def build(app, panel, card_color):
             return
         clear()
         have = mod_info.installed_ids(version)
+        have |= {m["project_id"] for m in core.KOWAL_MODS if core.kowal_installed(m, version)}
         for index, hit in enumerate(hits):
             picture, description, bottom = card(index, hit["title"])
-            info = _downloads(hit.get("downloads", 0))
+            info = "Mod Kowal Client" if "file" in hit else _downloads(hit.get("downloads", 0))
             if hit.get("server_side") == "required":
                 info += "  •  serwer też musi go mieć"
             app.label(bottom, info, 11, "#77778f").pack(side="left", padx=4)
@@ -103,12 +104,20 @@ def build(app, panel, card_color):
                 button.configure(text="✓ Masz", state="disabled", fg_color="#1f5c38")
             app.done(f"Zainstalowano {hit['title']}.")
 
-        app.run(lambda: core.download_mod(hit["project_id"], version, app.log), finished)
+        if "file" in hit:
+            app.run(lambda: core.install_kowal_mod(hit, version, app.log), finished)
+        else:
+            app.run(lambda: core.download_mod(hit["project_id"], version, app.log), finished)
 
     def search(*_):
         state["view"] = "find"
         switch.set("Odkrywaj")
         text, category = entry.get(), state["category"]
+        if category == "kowal":
+            words = text.strip().lower()
+            fill([{**m, "image": mod_info.own_icon(m)} for m in core.KOWAL_MODS
+                  if words in (m["title"] + m["description"]).lower()])
+            return
         app.run(lambda: core.search(text, version, category), fill)
 
     # ---------- Zainstalowane ----------
@@ -165,7 +174,7 @@ def build(app, panel, card_color):
 
     buttons = []
     for name, value in CATEGORIES:
-        chip = ctk.CTkButton(chips, text=name, width=80, height=28, corner_radius=14, hover_color="#33334a",
+        chip = ctk.CTkButton(chips, text=name, width=76, height=28, corner_radius=14, hover_color="#33334a",
                              fg_color=app.accent if value == "" else card_color,
                              command=lambda v=value: pick(v))
         chip.pack(side="left", padx=2)
