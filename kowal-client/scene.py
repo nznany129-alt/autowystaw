@@ -3,7 +3,7 @@ import random
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
-W, H = 1000, 290
+W, H = 880, 290
 
 
 def _rgb(color):
@@ -55,10 +55,10 @@ def render(accent, version):
         draw.point((x, y), fill=(255, 255, 255, rng.randint(60, 200)))
 
     # ksiezyc z poswiata
-    _glow(image, "ellipse", (826, 4, 934, 112), (190, 180, 255), 110, 20)
+    _glow(image, "ellipse", (706, 4, 814, 112), (190, 180, 255), 110, 20)
     draw = ImageDraw.Draw(image)
-    draw.ellipse((855, 33, 905, 83), fill=(236, 232, 255))
-    for x, y, r in ((868, 46, 7), (888, 62, 5), (872, 68, 3)):
+    draw.ellipse((735, 33, 785, 83), fill=(236, 232, 255))
+    for x, y, r in ((748, 46, 7), (768, 62, 5), (752, 68, 3)):
         draw.ellipse((x - r, y - r, x + r, y + r), fill=(196, 188, 226))
 
     # trzy warstwy blokowych gor, im blizej tym ciemniej
@@ -72,11 +72,11 @@ def render(accent, version):
             draw = ImageDraw.Draw(image)
 
     # kuznia: dom z kominem i cieplymi oknami
-    draw.rectangle((775, 190, 905, 262), fill=(14, 9, 20))
+    draw.rectangle((695, 190, 825, 262), fill=(14, 9, 20))
     for i in range(6):
-        draw.rectangle((765 + i * 12, 182 - i * 8, 915 - i * 12, 190 - i * 8), fill=(24, 14, 32))
-    draw.rectangle((875, 128, 893, 170), fill=(24, 14, 32))
-    for x in (792, 862):
+        draw.rectangle((685 + i * 12, 182 - i * 8, 835 - i * 12, 190 - i * 8), fill=(24, 14, 32))
+    draw.rectangle((795, 128, 813, 170), fill=(24, 14, 32))
+    for x in (712, 782):
         _glow(image, "ellipse", (x - 22, 190, x + 48, 260), (255, 140, 40), 100, 12)
         draw = ImageDraw.Draw(image)
         draw.rectangle((x, 208, x + 26, 234), fill=(255, 184, 70))
@@ -84,16 +84,16 @@ def render(accent, version):
         draw.line((x, 221, x + 26, 221), fill=(60, 30, 20), width=3)
 
     # blask lawy i kowadla
-    _glow(image, "ellipse", (470, 110, 790, 330), (255, 120, 30), 95, 40)
+    _glow(image, "ellipse", (330, 110, 650, 330), (255, 120, 30), 95, 40)
     _glow(image, "rectangle", (0, 248, W, H), (255, 110, 20), 150, 14)
 
     # kowadlo
     draw = ImageDraw.Draw(image)
-    draw.polygon([(520, 196), (566, 190), (710, 190), (710, 214), (566, 214)], fill=(126, 126, 150))
-    draw.rectangle((566, 190, 710, 195), fill=(214, 214, 236))
-    draw.polygon([(598, 214), (672, 214), (660, 242), (610, 242)], fill=(78, 78, 100))
-    draw.rectangle((578, 242, 692, 264), fill=(58, 58, 78))
-    draw.rectangle((578, 242, 692, 246), fill=(104, 104, 128))
+    draw.polygon([(380, 196), (426, 190), (570, 190), (570, 214), (426, 214)], fill=(126, 126, 150))
+    draw.rectangle((426, 190, 570, 195), fill=(214, 214, 236))
+    draw.polygon([(458, 214), (532, 214), (520, 242), (470, 242)], fill=(78, 78, 100))
+    draw.rectangle((438, 242, 552, 264), fill=(58, 58, 78))
+    draw.rectangle((438, 242, 552, 246), fill=(104, 104, 128))
 
     # napis ze swieceniem
     big = _font(("impact.ttf", "DejaVuSans-Bold.ttf"), 76)

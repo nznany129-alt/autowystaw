@@ -18,11 +18,11 @@ class Forge(tkinter.Canvas):
         self.photo = ImageTk.PhotoImage(picture.resize(size, Image.LANCZOS), master=self)
         self.create_image(0, 0, anchor="nw", image=self.photo)
         rng = random.Random(3)
-        self.stars = [self.box(rng.randrange(240, 1000), rng.randrange(120), 2, 2, "#ffffff") for _ in range(22)]
+        self.stars = [self.box(rng.randrange(240, scene.W), rng.randrange(120), 2, 2, "#ffffff") for _ in range(22)]
         self.lava = [self.box(x, 266, 17, 24, "#ff6a00") for x in range(0, scene.W, 16)]
         self.handle = self.create_line(0, 0, 0, 0, fill="#8a5a2b", width=9 * scale, capstyle="round")
         self.head = self.create_polygon(0, 0, 0, 0, 0, 0, fill="#c9c9dc", outline=accent, width=3 * scale)
-        self.counter = self.create_text(615 * scale, 30 * scale, text="Kliknij kowadło!", fill="#cfc6e6",
+        self.counter = self.create_text(475 * scale, 30 * scale, text="Kliknij kowadło!", fill="#cfc6e6",
                                         font=("Segoe UI", 10, "bold"))
         self.bind("<Button-1>", self.click)
         self.tick()
@@ -34,12 +34,12 @@ class Forge(tkinter.Canvas):
     def burst(self, amount):
         for _ in range(amount):
             size = random.choice((2, 3, 4, 5))
-            item = self.box(628, 186, size, size,
+            item = self.box(488, 186, size, size,
                             random.choice((self.accent, "#ffd060", "#ff7a10", "#fff3c4")))
             self.sparks.append([item, random.uniform(-8, 8), random.uniform(-10, -2), random.randint(18, 44), 0.6])
 
     def click(self, event):
-        if 515 * self.k <= event.x <= 715 * self.k and 150 * self.k <= event.y <= 268 * self.k:
+        if 375 * self.k <= event.x <= 575 * self.k and 150 * self.k <= event.y <= 268 * self.k:
             self.hits += 1
             self.frame = 38  # od razu uderzenie
             self.itemconfigure(self.counter, text=f"Wykute uderzenia: {self.hits}")
@@ -47,8 +47,8 @@ class Forge(tkinter.Canvas):
     def hammer(self, angle):
         """angle: 0 = na kowadle, 1 = w gorze"""
         k = self.k
-        x, y = 628 + 60 * angle, 176 - 92 * angle
-        self.coords(self.handle, x * k, y * k, 748 * k, 156 * k)
+        x, y = 488 + 60 * angle, 176 - 92 * angle
+        self.coords(self.handle, x * k, y * k, 608 * k, 156 * k)
         points = (x - 27, y - 19, x + 27, y - 19, x + 27, y + 13, x - 27, y + 13)
         self.coords(self.head, *[p * k for p in points])
 
@@ -69,12 +69,12 @@ class Forge(tkinter.Canvas):
             item = self.box(random.randrange(scene.W), 266, size, size, random.choice(("#ffb020", "#ff6a00")))
             self.sparks.append([item, random.uniform(-0.5, 0.5), random.uniform(-2, -0.8), 60, 0])
         if self.time % 6 == 0:  # dym z komina
-            x = 878 + random.randint(-2, 6)
+            x = 798 + random.randint(-2, 6)
             item = self.create_oval(x * self.k, 112 * self.k, (x + 12) * self.k, 124 * self.k,
                                     fill="#4a3a5c", width=0, stipple="gray25")
             self.sparks.append([item, random.uniform(0.2, 0.9), -0.9, 55, 0])
         if self.time % 140 == 20:  # spadajaca gwiazda
-            x, y = random.randrange(300, 900), random.randrange(10, 60)
+            x, y = random.randrange(300, 780), random.randrange(10, 60)
             item = self.create_line(x * self.k, y * self.k, (x + 40) * self.k, (y - 16) * self.k,
                                     fill="#ffffff", width=2)
             self.meteors.append([item, 22])
