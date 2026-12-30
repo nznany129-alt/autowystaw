@@ -12,6 +12,9 @@ import customtkinter as ctk
 import core
 from forge import Forge
 import mods_page
+import scene
+import servers_page
+import skins_page
 
 ACCENTS = {"Fiolet": "#7c3aed", "Krew": "#b91c1c", "Lawa": "#ea580c",
            "Toksyk": "#15803d", "Lod": "#0369a1"}
@@ -26,19 +29,29 @@ class App(ctk.CTk):
         self.jobs = queue.Queue()
         self.busy = False
         self.title("Kowal Client")
-        self.geometry("920x660")
-        self.minsize(820, 600)
+        # okno dopasowane do ekranu (takze male laptopy i duze skalowanie)
+        ws = ctk.ScalingTracker.get_widget_scaling(self)
+        width = min(920, int(self.winfo_screenwidth() / ws) - 20)
+        height = min(660, int(self.winfo_screenheight() / ws) - 80)
+        self.geometry(f"{width}x{height}")
+        self.minsize(min(820, width), min(560, height))
+        self.start_size = (int(width * ws), int(height * ws))
+        self.nav, self.resize_job, self.hero_scale, self.play_zoom = {}, None, 0, 1
         self.page = "Start"
         self.game, self.since, self.process, self.play_button = "idle", 0, None, None
         self.build()
         self.fade_in()
         threading.Thread(target=self.watch_game, daemon=True).start()
+        self.bind("<Configure>", self.resized)
         self.after(100, self.pump)
 
     # ---------- watki ----------
     def pump(self):
         while not self.jobs.empty():
-            self.jobs.get()()
+            try:
+                self.jobs.get()()
+            except Exception as error:  # jeden blad nie moze zatrzymac calej kolejki
+                print("Blad zadania:", error, file=sys.stderr)
         self.after(100, self.pump)
 
     def log(self, text):
@@ -118,7 +131,7 @@ class App(ctk.CTk):
             "waiting": ("KLIKNIJ GRAJ\nW LAUNCHERZE", "#b45309", 16, "normal"),
             "running": ("\u2713 GRA DZIA\u0141A", "#15803d", 20, "disabled"),
         }[self.game]
-        self.play_button.configure(text=text, fg_color=color, state=state, font=("Segoe UI", size, "bold"),
+        self.play_button.configure(text=text, fg_color=color, state=state, font=("Segoe UI", max(11, int(size * self.play_zoom)), "bold"),
                                    text_color_disabled="#ffffff")
 
     # ---------- wyglad ----------
@@ -140,10 +153,12 @@ class App(ctk.CTk):
         top = ctk.CTkFrame(self, height=58, corner_radius=0, fg_color=PANEL)
         top.pack(side="top", fill="x")
         self.label(top, "\u2692 KOWAL", 20, self.accent, True).pack(side="left", padx=(20, 24), pady=12)
-        for name in ("Start", "Mody", "Ustawienia"):
-            ctk.CTkButton(top, text=name, width=110, height=34, corner_radius=17,
+        self.nav = {}
+        for name in ("Start", "Mody", "Serwery", "Skiny", "Ustawienia"):
+            self.nav[name] = ctk.CTkButton(top, text=name, width=100, height=34, corner_radius=17,
                           fg_color=self.accent if name == self.page else "transparent",
-                          hover_color=CARD, command=lambda n=name: self.show(n)).pack(side="left", padx=4)
+                          hover_color=CARD, command=lambda n=name: self.show(n))
+            self.nav[name].pack(side="left", padx=2)
         who = self.account["name"] if self.account else core.saved_account().get("name", "Gosc")
         self.label(top, f"\u25cf {who}", 13, "#8888a0").pack(side="right", padx=20)
         ctk.CTkFrame(self, height=2, corner_radius=0, fg_color=self.accent).pack(side="top", fill="x")
@@ -160,11 +175,49 @@ class App(ctk.CTk):
             self.progress.start()
         self.content = ctk.CTkFrame(right, fg_color=BG)
         self.content.pack(fill="both", expand=True, padx=20, pady=(12, 0))
-        {"Start": self.start_page, "Mody": self.mods_page, "Ustawienia": self.settings_page}[self.page]()
+        self.render_page()
+
+    def render_page(self):
+        for child in self.content.winfo_children():
+            child.destroy()
+        for name, button in self.nav.items():
+            button.configure(fg_color=self.accent if name == self.page else "transparent")
+        {"Start": self.start_page, "Mody": self.mods_page, "Serwery": self.servers_page,
+         "Skiny": self.skins_page, "Ustawienia": self.settings_page}[self.page]()
 
     def show(self, page):
+        # przebudowujemy tylko zawartosc, pasek u gory zostaje (bez migania)
         self.page = page
-        self.build()
+        self.render_page()
+
+    # ---------- rozdzielczosc ----------
+    def fit_scale(self):
+        """Jak duza moze byc scena w obecnym oknie."""
+        ws = ctk.ScalingTracker.get_widget_scaling(self)
+        width, height = self.winfo_width(), self.winfo_height()
+        if width <= 200:  # okno jeszcze niewyswietlone
+            width, height = self.start_size
+        by_width = (width - 40 * ws) / scene.W
+        by_height = (height - 330 * ws) / scene.H
+        return round(max(0.55 * ws, min(by_width, by_height, 2.6)), 2)
+
+    def resized(self, event):
+        if event.widget is not self:
+            return
+        if self.resize_job:
+            self.after_cancel(self.resize_job)
+        self.resize_job = self.after(350, self.apply_size)
+
+    def apply_size(self):
+        self.resize_job = None
+        if self.page == "Start" and self.hero_scale and abs(self.fit_scale() - self.hero_scale) > 0.04:
+            self.render_page()
+
+    def servers_page(self):
+        servers_page.build(self, PANEL, CARD)
+
+    def skins_page(self):
+        skins_page.build(self, PANEL, CARD)
 
     def card(self):
         frame = ctk.CTkFrame(self.content, fg_color=CARD, corner_radius=14)
@@ -173,12 +226,16 @@ class App(ctk.CTk):
 
     # ---------- Start ----------
     def start_page(self):
-        scale = ctk.ScalingTracker.get_widget_scaling(self)
-        hero = Forge(self.content, self.accent, scale, self.settings["version"])
-        hero.pack(fill="x")
-        play = ctk.CTkButton(hero, text="\u25b6  GRAJ", width=240, height=62, corner_radius=4,
-                             font=("Segoe UI", 24, "bold"), fg_color=self.accent, hover_color="#33334a",
-                             border_width=3, border_color="#ffffff", bg_color="#2a1232", command=self.play)
+        ws = ctk.ScalingTracker.get_widget_scaling(self)
+        scale = self.hero_scale = self.fit_scale()
+        hero = Forge(self.content, self.accent, scale, self.settings["version"],
+                     lambda: self.game == "running" or self.state() == "iconic")
+        hero.pack()
+        zoom = self.play_zoom = scale / ws  # przycisk rosnie razem ze scena
+        play = ctk.CTkButton(hero, text="\u25b6  GRAJ", width=int(240 * zoom), height=int(62 * zoom),
+                             corner_radius=4, font=("Segoe UI", max(12, int(24 * zoom)), "bold"),
+                             fg_color=self.accent, hover_color="#33334a", border_width=3, border_color="#ffffff",
+                             bg_color="#2a1232", command=self.play)
         hero.create_window(36 * scale, 212 * scale, anchor="w", window=play)
         self.play_button = play
         self.refresh_play()
@@ -295,6 +352,15 @@ class App(ctk.CTk):
 
     # ---------- Ustawienia ----------
     def settings_page(self):
+        outer = self.content
+        self.content = ctk.CTkScrollableFrame(outer, fg_color=BG)
+        self.content.pack(fill="both", expand=True)
+        try:
+            self.settings_form()
+        finally:
+            self.content = outer
+
+    def settings_form(self):
         self.label(self.content, "Ustawienia", 24, bold=True).pack(anchor="w", pady=(0, 6))
 
         card = self.card()
@@ -344,7 +410,7 @@ if __name__ == "__main__":
     ctk.set_appearance_mode("dark")
     app = App()
     if "--selftest" in sys.argv:
-        for name in ("Mody", "Ustawienia", "Start"):
+        for name in ("Mody", "Serwery", "Skiny", "Ustawienia", "Start"):
             app.show(name)
             app.update()
         app.destroy()

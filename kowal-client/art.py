@@ -105,11 +105,14 @@ def hammer_frames(accent, scale):
     image.alpha_composite(band.filter(ImageFilter.GaussianBlur(4 * S)))
     image.alpha_composite(band)
 
+    work = min(S, max(1.2, scale * 1.3))
+    image = image.resize((round(size * work),) * 2, Image.LANCZOS)
+    final = (round(size * scale),) * 2
     frames = []
     for step in range(STEPS + 1):
         angle = RAISE * step / STEPS
-        turned = image.rotate(-angle, resample=Image.BICUBIC, center=(c * S, c * S))
-        frames.append(_finish(turned, scale))
+        turned = image.rotate(-angle, resample=Image.BICUBIC, center=(c * work, c * work))
+        frames.append(turned.resize(final, Image.BILINEAR))
     return frames
 
 

@@ -5,6 +5,7 @@ import os
 import shutil
 import sys
 import subprocess
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone

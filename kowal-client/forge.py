@@ -1,7 +1,9 @@
 """Animowana kuznia na ekranie startowym: tlo z scene.py + ruchome elementy."""
 import math
 import random
+import time
 import tkinter
+from functools import lru_cache
 
 from PIL import Image, ImageTk
 
@@ -9,22 +11,30 @@ import art
 import scene
 
 
+@lru_cache(maxsize=4)
+def graphics(accent, version, k):
+    """Ciezkie rysowanie robimy raz dla danego koloru i rozmiaru."""
+    background = scene.finish(scene.render(accent), accent, version, k)
+    return background, art.anvil(accent, k), art.ingot_frames(k), art.hammer_frames(accent, k)
+
+
 class Forge(tkinter.Canvas):
-    def __init__(self, parent, accent, scale, version):
-        super().__init__(parent, height=int(scene.H * scale), bg="#0b0b10", highlightthickness=0)
+    def __init__(self, parent, accent, scale, version, paused=lambda: False):
+        super().__init__(parent, width=round(scene.W * scale), height=round(scene.H * scale), bg="#0b0b10",
+                         highlightthickness=0)
+        self.paused = paused
         self.accent, self.k, self.frame, self.hits, self.time = accent, scale, 0, 0, 0
         self.sparks, self.meteors = [], []
-        picture = scene.render(accent, version)
-        size = (int(scene.W * scale), int(scene.H * scale))
-        self.photo = ImageTk.PhotoImage(picture.resize(size, Image.LANCZOS), master=self)
+        photo = lambda image: ImageTk.PhotoImage(image, master=self)
+        background, anvil, ingots, hammers = graphics(accent, version, round(scale, 2))
+        self.photo = photo(background)
         self.create_image(0, 0, anchor="nw", image=self.photo)
         rng = random.Random(3)
         self.stars = [self.box(rng.randrange(240, scene.W), rng.randrange(120), 2, 2, "#ffffff") for _ in range(22)]
         self.lava = [self.box(x, 266, 17, 24, "#ff6a00") for x in range(0, scene.W, 16)]
-        photo = lambda image: ImageTk.PhotoImage(image, master=self)
-        self.anvil_photo = photo(art.anvil(accent, scale))
-        self.ingots = [photo(i) for i in art.ingot_frames(scale)]
-        self.hammers = [photo(i) for i in art.hammer_frames(accent, scale)]
+        self.anvil_photo = photo(anvil)
+        self.ingots = [photo(i) for i in ingots]
+        self.hammers = [photo(i) for i in hammers]
         self.anvil = self.create_image(360 * scale, 180 * scale, anchor="nw", image=self.anvil_photo)
         self.ingot = self.create_image(488 * scale, 184 * scale, image=self.ingots[2])
         self.tool = self.create_image(628 * scale, 150 * scale, image=self.hammers[0])
@@ -41,6 +51,7 @@ class Forge(tkinter.Canvas):
 
     def burst(self, amount, power=1.0):
         """Iskry jako swietlne smugi."""
+        amount = min(amount, max(0, 260 - len(self.sparks)))  # limit, zeby nie przycinalo
         for _ in range(amount):
             angle = random.uniform(math.pi * 1.02, math.pi * 1.98)
             speed = random.uniform(4, 14) * power
@@ -108,6 +119,10 @@ class Forge(tkinter.Canvas):
     def tick(self):
         if not self.winfo_exists():
             return
+        if self.paused():  # gra dziala albo okno zminimalizowane: nie zabieramy procesora
+            self.after(500, self.tick)
+            return
+        started = time.perf_counter()
         self.time += 1
         self.frame = (self.frame + 1) % 52
         if self.frame <= 34:  # powolny, plynny zamach i krotkie zawieszenie
@@ -162,4 +177,4 @@ class Forge(tkinter.Canvas):
         if self.time % 5 == 0:
             for item in random.sample(self.stars, 6):
                 self.itemconfigure(item, fill=random.choice(("#ffffff", "#8a80ad", "#cfc6e6")))
-        self.after(33, self.tick)
+        self.after(max(5, 33 - int((time.perf_counter() - started) * 1000)), self.tick)

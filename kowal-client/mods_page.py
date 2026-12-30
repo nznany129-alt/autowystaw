@@ -1,4 +1,5 @@
 """Zakladka Mody: karty z ikonkami, kategorie i zainstalowane."""
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import customtkinter as ctk
@@ -19,7 +20,9 @@ def _downloads(number):
 
 def build(app, panel, card_color):
     version = app.settings["version"]
-    state = {"category": "", "view": "find"}
+    state = {"category": "", "view": "find", "request": 0}
+    ws = ctk.ScalingTracker.get_widget_scaling(app)
+    columns = max(2, min(4, int(app.winfo_width() / ws // 440)))
 
     top = ctk.CTkFrame(app.content, fg_color="transparent")
     top.pack(fill="x")
@@ -32,7 +35,22 @@ def build(app, panel, card_color):
     chips.pack(fill="x", pady=6)
     grid = ctk.CTkScrollableFrame(app.content, fg_color=panel, corner_radius=14)
     grid.pack(fill="both", expand=True)
-    grid.grid_columnconfigure((0, 1), weight=1, uniform="col")
+    grid.grid_columnconfigure(tuple(range(columns)), weight=1, uniform="col")
+
+    def background(work, then):
+        """Wlasny watek; starsza odpowiedz nie nadpisze nowszej."""
+        state["request"] += 1
+        ticket = state["request"]
+
+        def task():
+            try:
+                result = work()
+            except Exception as error:
+                app.log(f"Blad: {type(error).__name__} {error}")
+                return
+            app.jobs.put(lambda: then(result) if ticket == state["request"] else None)
+
+        threading.Thread(target=task, daemon=True).start()
 
     def clear():
         for child in grid.winfo_children():
@@ -40,7 +58,7 @@ def build(app, panel, card_color):
 
     def card(index, title):
         frame = ctk.CTkFrame(grid, fg_color=card_color, corner_radius=14, border_width=1, border_color="#2c2c40")
-        frame.grid(row=index // 2, column=index % 2, sticky="nsew", padx=4, pady=4)
+        frame.grid(row=index // columns, column=index % columns, sticky="nsew", padx=4, pady=4)
         frame.bind("<Enter>", lambda _: frame.configure(border_color=app.accent))
         frame.bind("<Leave>", lambda _: frame.configure(border_color="#2c2c40"))
         head = ctk.CTkFrame(frame, fg_color="transparent")
@@ -114,11 +132,13 @@ def build(app, panel, card_color):
         switch.set("Odkrywaj")
         text, category = entry.get(), state["category"]
         if category == "kowal":
+            state["request"] += 1
             words = text.strip().lower()
             fill([{**m, "image": mod_info.own_icon(m)} for m in core.KOWAL_MODS
                   if words in (m["title"] + m["description"]).lower()])
             return
-        app.run(lambda: core.search(text, version, category), fill)
+        app.log("Szukam...")
+        background(lambda: core.search(text, version, category), fill)
 
     # ---------- Zainstalowane ----------
     def show_installed():
@@ -132,7 +152,7 @@ def build(app, panel, card_color):
                 decorate(picture, description, mod)
             app.log(f"Zainstalowane mody: {len(mods)}")
 
-        app.run(lambda: mod_info.installed(version), fill_installed)
+        background(lambda: mod_info.installed(version), fill_installed)
 
     def add_controls(bottom, mod):
         toggle = ctk.CTkSwitch(bottom, text="Włączony", progress_color=app.accent)
@@ -159,9 +179,7 @@ def build(app, panel, card_color):
 
     def change_view(name):
         state["view"] = "find" if name == "Odkrywaj" else "installed"
-        if app.busy:
-            app.log("Poczekaj, trwa poprzednie zadanie.")
-        elif state["view"] == "find":
+        if state["view"] == "find":
             search()
         else:
             show_installed()

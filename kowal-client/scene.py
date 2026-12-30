@@ -25,7 +25,7 @@ def _glow(image, shape, box, color, alpha, blur):
     image.alpha_composite(layer.filter(ImageFilter.GaussianBlur(blur)))
 
 
-def render(accent, version):
+def render(accent):
     rng = random.Random(21)  # zawsze ten sam krajobraz
     tint = _rgb(accent)
 
@@ -87,34 +87,45 @@ def render(accent, version):
     _glow(image, "ellipse", (330, 110, 650, 330), (255, 120, 30), 95, 40)
     _glow(image, "rectangle", (0, 248, W, H), (255, 110, 20), 150, 14)
 
-    # napis ze swieceniem
-    big = _font(("impact.ttf", "DejaVuSans-Bold.ttf"), 76)
-    small = _font(("segoeuib.ttf", "DejaVuSans-Bold.ttf"), 19)
-    note = _font(("segoeui.ttf", "DejaVuSans.ttf"), 15)
-    halo = Image.new("RGBA", image.size, (0, 0, 0, 0))
-    ImageDraw.Draw(halo).text((34, 12), "KOWAL", font=big, fill=(*tint, 255))
-    halo = halo.filter(ImageFilter.GaussianBlur(9))
+    return image
+
+
+def finish(background, accent, version, k):
+    """Skaluje tlo do okna i dorysowuje ostry napis oraz winiete."""
+    size = (round(W * k), round(H * k))
+    image = background.resize(size, Image.LANCZOS)
+    tint = _rgb(accent)
+
+    def p(*values):
+        return tuple(round(v * k) for v in values)
+
+    big = _font(("impact.ttf", "DejaVuSans-Bold.ttf"), round(76 * k))
+    small = _font(("segoeuib.ttf", "DejaVuSans-Bold.ttf"), round(19 * k))
+    note = _font(("segoeui.ttf", "DejaVuSans.ttf"), round(15 * k))
+    halo = Image.new("RGBA", size, (0, 0, 0, 0))
+    ImageDraw.Draw(halo).text(p(34, 12), "KOWAL", font=big, fill=(*tint, 255))
+    halo = halo.filter(ImageFilter.GaussianBlur(9 * k))
     image.alpha_composite(halo)
     image.alpha_composite(halo)
-    mask = Image.new("L", image.size, 0)
-    ImageDraw.Draw(mask).text((34, 12), "KOWAL", font=big, fill=255)
+    mask = Image.new("L", size, 0)
+    ImageDraw.Draw(mask).text(p(34, 12), "KOWAL", font=big, fill=255)
     top, bottom = mask.getbbox()[1], mask.getbbox()[3]
-    metal = Image.new("RGBA", (1, H), (255, 255, 255, 255))
+    metal = Image.new("RGBA", (1, size[1]), (255, 255, 255, 255))
     for y in range(top, bottom):
         f = (y - top) / (bottom - top)
         metal.putpixel((0, y), (255, int(255 - 70 * f), int(255 - 150 * f), 255))
-    image.paste(metal.resize((W, H)), (0, 0), mask)
+    image.paste(metal.resize(size), (0, 0), mask)
     draw = ImageDraw.Draw(image)
     for i, letter in enumerate("CLIENT"):
-        draw.text((38 + i * 33, 102), letter, font=small, fill=(255, 255, 255))
-    draw.line((38, 134, 225, 134), fill=tint, width=3)
-    draw.text((38, 142), f"Wykuty pod Minecraft {version}", font=note, fill=(214, 204, 232))
+        draw.text(p(38 + i * 33, 102), letter, font=small, fill=(255, 255, 255))
+    draw.line(p(38, 134, 225, 134), fill=tint, width=max(1, round(3 * k)))
+    draw.text(p(38, 142), f"Wykuty pod Minecraft {version}", font=note, fill=(214, 204, 232))
 
     # winieta: ciemniejsze brzegi
-    edge = Image.new("L", image.size, 120)
+    edge = Image.new("L", (W, H), 120)
     ImageDraw.Draw(edge).ellipse((-180, -110, W + 180, H + 160), fill=0)
     edge = edge.filter(ImageFilter.GaussianBlur(60))
-    black = Image.new("RGBA", image.size, (0, 0, 0, 255))
-    black.putalpha(ImageChops.multiply(edge, Image.new("L", image.size, 230)))
+    black = Image.new("RGBA", size, (0, 0, 0, 255))
+    black.putalpha(ImageChops.multiply(edge, Image.new("L", (W, H), 230)).resize(size))
     image.alpha_composite(black)
     return image.convert("RGB")
