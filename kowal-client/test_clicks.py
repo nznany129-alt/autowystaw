@@ -46,8 +46,9 @@ def click(text):
 
 wait()
 for name in ("\u25b6  GRAJ", "Dodaj profil", "Zainstaluj", "Zaloguj", "Wyloguj", "Mody", "Szukaj",
-             "Pobierz", "FPS", "Ustawienia", "Zapisz", "Start"):
+             "Pobierz", "FPS", "\u2692 Kowal", "Pobierz", "Ustawienia", "Zapisz", "Start"):
     click(name)
+assert core.kowal_installed(core.KOWAL_MODS[0], "1.21.4"), "AutoCzat sie nie zainstalowal"
 # przycisk GRAJ pokazuje stan gry
 assert window.game == "waiting", window.game
 window.game_tick(True)

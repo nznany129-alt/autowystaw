@@ -25,5 +25,15 @@ def shot():
     window.destroy()
 
 
-window.after(4000, shot)
+def kowal(widget=window):
+    for child in widget.winfo_children():
+        if isinstance(child, ctk.CTkButton) and child.cget("text") == "\u2692 Kowal":
+            child.invoke()
+            return
+        kowal(child)
+
+
+window.after(1000, lambda: window.show("Mody"))
+window.after(6000, kowal)
+window.after(9000, shot)
 window.mainloop()
