@@ -43,6 +43,7 @@ class App(ctk.CTk):
             self.log("Poczekaj, trwa poprzednie zadanie.")
             return
         self.busy = True
+        self.progress.configure(progress_color=self.accent)
         self.progress.start()
 
         def task():
@@ -61,6 +62,7 @@ class App(ctk.CTk):
     def idle(self):
         self.progress.stop()
         self.progress.set(0)
+        self.progress.configure(progress_color=BG)
 
     def fail(self, text):
         self.log(f"Blad: {text}")
@@ -101,10 +103,11 @@ class App(ctk.CTk):
         right.pack(side="top", fill="both", expand=True)
         self.status = self.label(right, "Gotowy.", 12, "#8888a0")
         self.status.pack(side="bottom", anchor="w", padx=20, pady=8)
-        self.progress = ctk.CTkProgressBar(right, height=6, mode="indeterminate", progress_color=self.accent)
+        self.progress = ctk.CTkProgressBar(right, height=6, mode="indeterminate", fg_color=BG, progress_color=BG)
         self.progress.pack(side="bottom", fill="x", padx=20)
         self.progress.set(0)
         if self.busy:
+            self.progress.configure(progress_color=self.accent)
             self.progress.start()
         self.content = ctk.CTkFrame(right, fg_color=BG)
         self.content.pack(fill="both", expand=True, padx=20, pady=(12, 0))

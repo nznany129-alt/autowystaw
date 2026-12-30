@@ -14,8 +14,11 @@ class Forge(tkinter.Canvas):
         for i, color in enumerate(("#0a0814", "#0f0b1c", "#150e24", "#1d102a", "#2a122c", "#3a1528")):
             self.box(0, i * 42, WIDTH, 42, color)
         self.stars = [self.box(rng.randrange(WIDTH), rng.randrange(130), 2, 2, "#ffffff") for _ in range(60)]
-        self.box(780, 28, 40, 40, "#e8e4ff")
-        self.box(792, 28, 28, 28, "#0a0814")
+        # Ksiezyc z pikselowymi kraterami
+        self.box(788, 26, 28, 44, "#e8e4ff")
+        self.box(780, 34, 44, 28, "#e8e4ff")
+        for x, y, size in ((792, 36, 8), (806, 52, 6), (788, 54, 4)):
+            self.box(x, y, size, size, "#b9b3d6")
         for color, base, low, high in (("#1a1024", 250, 3, 9), ("#110a18", 260, 1, 5)):
             for x in range(0, WIDTH, 20):
                 top = base - rng.randint(low, high) * 10
