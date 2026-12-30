@@ -173,15 +173,20 @@ def logout():
 # ---------- Gra ----------
 
 def _install_fabric(version, directory, log):
+    """Instaluje Fabric bez instalatora w Javie: gotowy profil pobrany z meta.fabricmc.net."""
     callback = {"setStatus": log}
     mll.install.install_minecraft_version(version, directory, callback=callback)
-    # Instalator Fabrica potrzebuje Javy: bierzemy te pobrana razem z gra, nie z systemu
-    info = json.loads((Path(directory) / "versions" / version / f"{version}.json").read_text(encoding="utf-8"))
-    java = mll.runtime.get_executable_path(info["javaVersion"]["component"], directory)
-    if not java:
-        raise RuntimeError("Nie udalo sie pobrac Javy dla gry.")
-    loader = mll.mod_loader.get_mod_loader("fabric")
-    return loader.install(version, directory, callback=callback, java=java)
+    base = f"https://meta.fabricmc.net/v2/versions/loader/{urllib.parse.quote(version)}"
+    loaders = json.loads(_get(base))
+    if not loaders:
+        raise RuntimeError(f"Fabric nie obsluguje wersji {version}.")
+    loader = next((x for x in loaders if x["loader"]["stable"]), loaders[0])["loader"]["version"]
+    profile = json.loads(_get(f"{base}/{loader}/profile/json"))
+    name = Path(profile["id"]).name
+    _write(Path(directory) / "versions" / name / f"{name}.json", profile)
+    log("Pobieram biblioteki Fabric...")
+    mll.install.install_minecraft_version(name, directory, callback=callback)
+    return name
 
 
 def play(settings, account, log):
