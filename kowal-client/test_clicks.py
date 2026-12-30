@@ -2,6 +2,7 @@
 import tempfile
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import customtkinter as ctk
 
@@ -49,6 +50,14 @@ for name in ("\u25b6  GRAJ", "Dodaj profil", "Zainstaluj", "Zaloguj", "Wyloguj",
              "Pobierz", "FPS", "\u2692 Kowal", "Pobierz", "Ustawienia", "Zapisz", "Start"):
     click(name)
 assert core.kowal_installed(core.KOWAL_MODS[0], "1.21.4"), "AutoCzat sie nie zainstalowal"
+# kowadlo: seria klikniec daje combo, animacje nie rzucaja bledow
+forge = window.play_button.master
+while not isinstance(forge, gui.Forge):
+    forge = forge.master
+for _ in range(12):
+    forge.click(SimpleNamespace(x=int(488 * forge.k), y=int(200 * forge.k)))
+    wait()
+assert forge.combo >= 2 and forge.hits == 12, (forge.combo, forge.hits)
 # przycisk GRAJ pokazuje stan gry
 assert window.game == "waiting", window.game
 window.game_tick(True)

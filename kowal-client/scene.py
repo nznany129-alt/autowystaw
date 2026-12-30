@@ -87,14 +87,6 @@ def render(accent, version):
     _glow(image, "ellipse", (330, 110, 650, 330), (255, 120, 30), 95, 40)
     _glow(image, "rectangle", (0, 248, W, H), (255, 110, 20), 150, 14)
 
-    # kowadlo
-    draw = ImageDraw.Draw(image)
-    draw.polygon([(380, 196), (426, 190), (570, 190), (570, 214), (426, 214)], fill=(126, 126, 150))
-    draw.rectangle((426, 190, 570, 195), fill=(214, 214, 236))
-    draw.polygon([(458, 214), (532, 214), (520, 242), (470, 242)], fill=(78, 78, 100))
-    draw.rectangle((438, 242, 552, 264), fill=(58, 58, 78))
-    draw.rectangle((438, 242, 552, 246), fill=(104, 104, 128))
-
     # napis ze swieceniem
     big = _font(("impact.ttf", "DejaVuSans-Bold.ttf"), 76)
     small = _font(("segoeuib.ttf", "DejaVuSans-Bold.ttf"), 19)
