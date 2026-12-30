@@ -9,7 +9,6 @@ import customtkinter as ctk
 import app as gui
 import core
 import mod_info
-import servers
 import skins
 from PIL import Image
 
@@ -24,7 +23,6 @@ core.game_running = lambda: False
 core.download_mod = lambda *a: calls.append("download")
 core.search = lambda *a: [{"title": "Test", "description": "x", "project_id": "test"}]
 
-servers.ping = lambda address, timeout=5: {"online": 5, "max": 10, "ping": 20, "motd": "test", "icon": None}
 skins.fetch = lambda nick: (nick, Image.new("RGBA", (64, 64), (200, 100, 50, 255)), False)
 window = gui.App()
 window.report_callback_exception = lambda kind, value, trace: errors.append(repr(value))
@@ -56,8 +54,6 @@ for name in ("\u25b6  GRAJ", "Dodaj profil", "Zainstaluj", "Zaloguj", "Wyloguj",
     click(name)
 assert core.kowal_installed(core.KOWAL_MODS[0], "1.21.4"), "AutoCzat sie nie zainstalowal"
 # nowe zakladki
-click("Serwery")
-click("Od\u015bwie\u017c")
 click("Skiny")
 click("Poka\u017c skin")
 click("Start")

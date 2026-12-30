@@ -13,7 +13,6 @@ import core
 from forge import Forge
 import mods_page
 import scene
-import servers_page
 import skins_page
 
 ACCENTS = {"Fiolet": "#7c3aed", "Krew": "#b91c1c", "Lawa": "#ea580c",
@@ -154,7 +153,7 @@ class App(ctk.CTk):
         top.pack(side="top", fill="x")
         self.label(top, "\u2692 KOWAL", 20, self.accent, True).pack(side="left", padx=(20, 24), pady=12)
         self.nav = {}
-        for name in ("Start", "Mody", "Serwery", "Skiny", "Ustawienia"):
+        for name in ("Start", "Mody", "Skiny", "Ustawienia"):
             self.nav[name] = ctk.CTkButton(top, text=name, width=100, height=34, corner_radius=17,
                           fg_color=self.accent if name == self.page else "transparent",
                           hover_color=CARD, command=lambda n=name: self.show(n))
@@ -182,7 +181,7 @@ class App(ctk.CTk):
             child.destroy()
         for name, button in self.nav.items():
             button.configure(fg_color=self.accent if name == self.page else "transparent")
-        {"Start": self.start_page, "Mody": self.mods_page, "Serwery": self.servers_page,
+        {"Start": self.start_page, "Mody": self.mods_page, 
          "Skiny": self.skins_page, "Ustawienia": self.settings_page}[self.page]()
 
     def show(self, page):
@@ -212,9 +211,6 @@ class App(ctk.CTk):
         self.resize_job = None
         if self.page == "Start" and self.hero_scale and abs(self.fit_scale() - self.hero_scale) > 0.04:
             self.render_page()
-
-    def servers_page(self):
-        servers_page.build(self, PANEL, CARD)
 
     def skins_page(self):
         skins_page.build(self, PANEL, CARD)
@@ -410,7 +406,7 @@ if __name__ == "__main__":
     ctk.set_appearance_mode("dark")
     app = App()
     if "--selftest" in sys.argv:
-        for name in ("Mody", "Serwery", "Skiny", "Ustawienia", "Start"):
+        for name in ("Mody", "Skiny", "Ustawienia", "Start"):
             app.show(name)
             app.update()
         app.destroy()

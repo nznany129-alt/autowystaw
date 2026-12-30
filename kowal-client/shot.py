@@ -29,9 +29,7 @@ def skin_page():
 
 
 window.after(2500, lambda: shot(1))
-window.after(3000, lambda: window.show("Serwery"))
-window.after(11000, lambda: shot(2))
-window.after(11500, skin_page)
-window.after(18000, lambda: shot(3))
-window.after(19000, window.destroy)
+window.after(3000, skin_page)
+window.after(10000, lambda: shot(2))
+window.after(11000, window.destroy)
 window.mainloop()
