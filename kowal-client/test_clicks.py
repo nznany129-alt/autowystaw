@@ -56,7 +56,9 @@ while not isinstance(forge, gui.Forge):
     forge = forge.master
 for _ in range(12):
     forge.click(SimpleNamespace(x=int(488 * forge.k), y=int(200 * forge.k)))
-    wait()
+    window.update()
+    time.sleep(0.1)
+wait()
 assert forge.combo >= 2 and forge.hits == 12, (forge.combo, forge.hits)
 # przycisk GRAJ pokazuje stan gry
 assert window.game == "waiting", window.game
