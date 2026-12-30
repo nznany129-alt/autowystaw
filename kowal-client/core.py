@@ -197,6 +197,27 @@ def play(settings, account, log):
     return subprocess.Popen(command, cwd=game, creationflags=flags)
 
 
+def open_official_launcher():
+    """Otwiera oficjalny Minecraft Launcher (instalator, Xbox lub Sklep Microsoft)."""
+    paths = [Path(os.environ.get(key, "")) / "Minecraft Launcher" / "MinecraftLauncher.exe"
+             for key in ("ProgramFiles(x86)", "ProgramFiles") if os.environ.get(key)]
+    paths.append(Path("C:/XboxGames/Minecraft Launcher/Content/Minecraft.exe"))
+    for path in paths:
+        if path.exists():
+            subprocess.Popen([str(path)])
+            return True
+    try:
+        check = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", "(Get-StartApps -Name 'Minecraft Launcher').AppID"],
+            capture_output=True, text=True, timeout=20,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        app_id = check.stdout.strip().splitlines()[0]
+    except (OSError, IndexError, subprocess.TimeoutExpired):
+        return False
+    subprocess.Popen(["explorer.exe", f"shell:AppsFolder\\{app_id}"])
+    return True
+
+
 def add_to_official_launcher(settings, log):
     """Dodaje profil z modami do oficjalnego launchera (takze wersji ze Sklepu Microsoft)."""
     version = settings["version"]

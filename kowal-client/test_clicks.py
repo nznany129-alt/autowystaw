@@ -13,6 +13,7 @@ errors, popups, calls = [], [], []
 gui.messagebox.showerror = lambda title, text: errors.append(text)
 gui.messagebox.showinfo = lambda title, text: popups.append(text)
 core.add_to_official_launcher = lambda *a: calls.append("official")
+core.open_official_launcher = lambda: True
 core.download_mod = lambda *a: calls.append("download")
 core.search = lambda *a: [{"title": "Test", "description": "x", "project_id": "test"}]
 

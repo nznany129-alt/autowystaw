@@ -1,15 +1,14 @@
 """Kowal Client - mroczny launcher Minecraft."""
 import queue
-import random
 import sys
 import threading
-import tkinter
 import webbrowser
 from tkinter import messagebox
 
 import customtkinter as ctk
 
 import core
+from forge import Forge
 
 ACCENTS = {"Fiolet": "#7c3aed", "Krew": "#b91c1c", "Lawa": "#ea580c",
            "Toksyk": "#15803d", "Lod": "#0369a1"}
@@ -24,7 +23,7 @@ class App(ctk.CTk):
         self.jobs = queue.Queue()
         self.busy = False
         self.title("Kowal Client")
-        self.geometry("920x640")
+        self.geometry("920x660")
         self.minsize(820, 600)
         self.page = "Start"
         self.build()
@@ -87,19 +86,19 @@ class App(ctk.CTk):
     def build(self):
         for child in self.winfo_children():
             child.destroy()
-        side = ctk.CTkFrame(self, width=190, corner_radius=0, fg_color=PANEL)
-        side.pack(side="left", fill="y")
-        self.label(side, "\u2692 KOWAL", 26, self.accent, True).pack(padx=20, pady=(24, 0))
-        self.label(side, "C L I E N T", 12, "#8888a0").pack(pady=(0, 24))
+        top = ctk.CTkFrame(self, height=58, corner_radius=0, fg_color=PANEL)
+        top.pack(side="top", fill="x")
+        self.label(top, "\u2692 KOWAL", 20, self.accent, True).pack(side="left", padx=(20, 24), pady=12)
         for name in ("Start", "Mody", "Ustawienia"):
-            ctk.CTkButton(side, text=name, height=40, corner_radius=10,
+            ctk.CTkButton(top, text=name, width=110, height=34, corner_radius=17,
                           fg_color=self.accent if name == self.page else "transparent",
-                          hover_color=CARD, command=lambda n=name: self.show(n)).pack(fill="x", padx=14, pady=4)
+                          hover_color=CARD, command=lambda n=name: self.show(n)).pack(side="left", padx=4)
         who = self.account["name"] if self.account else core.saved_account().get("name", "Gosc")
-        self.label(side, f"Konto: {who}", 12, "#8888a0").pack(side="bottom", pady=16)
+        self.label(top, f"\u25cf {who}", 13, "#8888a0").pack(side="right", padx=20)
+        ctk.CTkFrame(self, height=2, corner_radius=0, fg_color=self.accent).pack(side="top", fill="x")
 
         right = ctk.CTkFrame(self, fg_color=BG)
-        right.pack(side="right", fill="both", expand=True)
+        right.pack(side="top", fill="both", expand=True)
         self.status = self.label(right, "Gotowy.", 12, "#8888a0")
         self.status.pack(side="bottom", anchor="w", padx=20, pady=8)
         self.progress = ctk.CTkProgressBar(right, height=6, mode="indeterminate", progress_color=self.accent)
@@ -108,7 +107,7 @@ class App(ctk.CTk):
         if self.busy:
             self.progress.start()
         self.content = ctk.CTkFrame(right, fg_color=BG)
-        self.content.pack(fill="both", expand=True, padx=20, pady=(20, 0))
+        self.content.pack(fill="both", expand=True, padx=20, pady=(12, 0))
         {"Start": self.start_page, "Mody": self.mods_page, "Ustawienia": self.settings_page}[self.page]()
 
     def show(self, page):
@@ -122,24 +121,19 @@ class App(ctk.CTk):
 
     # ---------- Start ----------
     def start_page(self):
-        version = self.settings["version"]
-        hero = tkinter.Canvas(self.content, height=230, bg="#100b14", highlightthickness=0)
+        scale = ctk.ScalingTracker.get_widget_scaling(self)
+        hero = Forge(self.content, self.accent, scale, self.settings["version"])
         hero.pack(fill="x")
-        hero.create_text(30, 50, anchor="w", text="KOWAL CLIENT", fill="#ffffff", font=("Segoe UI", 30, "bold"))
-        hero.create_text(32, 90, anchor="w", text=f"Wykuty pod Minecraft {version}", fill="#9a9ab0",
-                         font=("Segoe UI", 12))
-        play = ctk.CTkButton(hero, text="\u25b6  GRAJ", width=230, height=60, corner_radius=8,
-                             font=("Segoe UI", 22, "bold"), fg_color=self.accent, hover_color="#33334a",
-                             bg_color="#100b14", command=self.play)
-        hero.create_window(30, 160, anchor="w", window=play)
-        self.sparks(hero)
+        play = ctk.CTkButton(hero, text="\u25b6  GRAJ", width=240, height=62, corner_radius=4,
+                             font=("Consolas", 24, "bold"), fg_color=self.accent, hover_color="#33334a",
+                             border_width=3, border_color="#ffffff", bg_color="#1d102a", command=self.play)
+        hero.create_window(36 * scale, 215 * scale, anchor="w", window=play)
 
         row = ctk.CTkFrame(self.content, fg_color="transparent")
-        row.pack(fill="x", pady=10)
+        row.pack(fill="x", pady=8)
         self.tile(row, "Konto premium", "Logowanie Microsoft", [("Zaloguj", self.login), ("Wyloguj", self.logout)])
         self.tile(row, "Tryb goscia", "Gra przez oficjalny\nlauncher", [("Dodaj profil", self.official)])
         self.tile(row, "Paczka FPS", "Sodium, Lithium\ni reszta", [("Zainstaluj", self.pack_fps)])
-        self.label(self.content, "W grze: prawy Shift otwiera edytor Kowal HUD.", 12, "#8888a0").pack(anchor="w")
 
     def tile(self, parent, title, text, buttons):
         frame = ctk.CTkFrame(parent, fg_color=CARD, corner_radius=14)
@@ -148,35 +142,6 @@ class App(ctk.CTk):
         self.label(frame, text, 12, "#8888a0").pack(pady=(0, 8))
         for name, command in buttons:
             self.button(frame, name, command, 130).pack(pady=(0, 8))
-
-    def sparks(self, canvas):
-        """Iskry z kowadla: male czasteczki lecace do gory."""
-        embers = []
-
-        def tick():
-            if not canvas.winfo_exists():
-                return
-            width, height = max(canvas.winfo_width(), 300), int(canvas.cget("height"))
-            if len(embers) < 90:
-                for _ in range(2):
-                    x = random.gauss(width * 0.76, 40)
-                    size = random.uniform(1, 3.5)
-                    color = random.choice([self.accent, "#ffb020", "#ff6a00", "#ffe08a"])
-                    item = canvas.create_oval(x, height, x + size, height + size, fill=color, outline="")
-                    embers.append([item, random.uniform(-1.4, 1.4), random.uniform(-5, -1.5), random.randint(25, 70)])
-            for ember in embers[:]:
-                ember[2] += 0.05
-                ember[3] -= 1
-                canvas.move(ember[0], ember[1] + random.uniform(-0.4, 0.4), ember[2])
-                if ember[3] <= 0:
-                    canvas.delete(ember[0])
-                    embers.remove(ember)
-            canvas.create_text(width * 0.76, height - 45, text="\u2692", fill=self.accent,
-                               font=("Segoe UI", 54), tags="hammer") if not canvas.find_withtag("hammer") else None
-            canvas.tag_raise("hammer")
-            canvas.after(33, tick)
-
-        tick()
 
     def login(self):
         client_id = self.settings["client_id"].strip()
@@ -219,9 +184,15 @@ class App(ctk.CTk):
     def official(self):
         settings = dict(self.settings)
         self.log("Przygotowuje gre, pierwszy raz moze to potrwac kilka minut...")
-        self.run(lambda: core.add_to_official_launcher(settings, self.log),
-                 lambda _: self.done("Gotowe. Zamknij i otworz Minecraft Launcher, "
-                                     f"wybierz profil Kowal Client {settings['version']} i kliknij Graj."))
+        def opened(_):
+            version = settings["version"]
+            if core.open_official_launcher():
+                self.done(f"Otwieram Minecraft Launcher. Wybierz profil Kowal Client {version} i kliknij Graj.\n\n"
+                          "Jesli launcher byl juz otwarty, zamknij go i otworz ponownie.")
+            else:
+                self.done(f"Profil gotowy. Otworz Minecraft Launcher i wybierz Kowal Client {version}.")
+
+        self.run(lambda: core.add_to_official_launcher(settings, self.log), opened)
 
     def pack_fps(self):
         version = self.settings["version"]
