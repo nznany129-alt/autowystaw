@@ -1,4 +1,5 @@
 """Logika Kowal Client: ustawienia, Modrinth, logowanie Microsoft, uruchamianie."""
+import base64
 import hashlib
 import json
 import os
@@ -293,7 +294,7 @@ def add_to_official_launcher(settings, log):
         data.setdefault("profiles", {})[f"kowal-client-{version}"] = {
             "name": f"Kowal Client {version}",
             "type": "custom",
-            "icon": "Furnace",
+            "icon": "data:image/png;base64," + base64.b64encode(resource("assets/logo.png").read_bytes()).decode(),
             "lastVersionId": installed,
             "gameDir": str(mods_dir(version).parent),
             "javaArgs": f"-Xmx{int(settings['ram'])}G",

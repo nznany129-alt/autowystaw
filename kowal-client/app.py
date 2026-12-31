@@ -8,6 +8,7 @@ import webbrowser
 from tkinter import messagebox
 
 import customtkinter as ctk
+from PIL import Image
 
 import core
 from forge import Forge
@@ -28,6 +29,11 @@ class App(ctk.CTk):
         self.jobs = queue.Queue()
         self.busy = False
         self.title("Kowal Client")
+        try:
+            self.iconbitmap(str(core.resource("assets/icon.ico")))
+        except Exception:  # brak ikony nie moze zatrzymac programu
+            pass
+        self.logo = ctk.CTkImage(Image.open(core.resource("assets/logo.png")), size=(40, 40))
         # okno dopasowane do ekranu (takze male laptopy i duze skalowanie)
         ws = ctk.ScalingTracker.get_widget_scaling(self)
         width = min(920, int(self.winfo_screenwidth() / ws) - 20)
@@ -151,7 +157,8 @@ class App(ctk.CTk):
             child.destroy()
         top = ctk.CTkFrame(self, height=58, corner_radius=0, fg_color=PANEL)
         top.pack(side="top", fill="x")
-        self.label(top, "\u2692 KOWAL", 20, self.accent, True).pack(side="left", padx=(20, 24), pady=12)
+        ctk.CTkLabel(top, text="", image=self.logo).pack(side="left", padx=(16, 8), pady=8)
+        self.label(top, "KOWAL", 20, self.accent, True).pack(side="left", padx=(0, 20))
         self.nav = {}
         for name in ("Start", "Mody", "Skiny", "Ustawienia"):
             self.nav[name] = ctk.CTkButton(top, text=name, width=100, height=34, corner_radius=17,

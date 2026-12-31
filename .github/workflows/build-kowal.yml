@@ -28,7 +28,7 @@ jobs:
       - run: pip install pillow
       - run: python shot.py
       - run: python test_install.py
-      - run: pyinstaller --onefile --windowed --name KowalClient --collect-all customtkinter --hidden-import PIL._tkinter_finder --add-data "kowal-hud.jar;." --add-data "mods;mods" app.py
+      - run: pyinstaller --onefile --windowed --name KowalClient --collect-all customtkinter --hidden-import PIL._tkinter_finder --add-data "kowal-hud.jar;." --add-data "mods;mods" --add-data "assets;assets" --icon assets/icon.ico app.py
       - uses: actions/upload-artifact@v4
         with:
           name: kowal-client
