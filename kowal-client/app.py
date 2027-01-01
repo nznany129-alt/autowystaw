@@ -31,6 +31,7 @@ class App(ctk.CTk):
         self.title("Kowal Client")
         try:
             self.iconbitmap(str(core.resource("assets/icon.ico")))
+            self.after(400, self.sharp_icon)
         except Exception:  # brak ikony nie moze zatrzymac programu
             pass
         self.logo = ctk.CTkImage(Image.open(core.resource("assets/logo.png")), size=(40, 40))
@@ -49,6 +50,26 @@ class App(ctk.CTk):
         threading.Thread(target=self.watch_game, daemon=True).start()
         self.bind("<Configure>", self.resized)
         self.after(100, self.pump)
+
+    def sharp_icon(self):
+        """Windows: ikona okna i paska zadan w wyzszej rozdzielczosci niz daje Tk."""
+        if sys.platform != "win32":
+            return
+        import ctypes
+        from ctypes import wintypes
+
+        user = ctypes.windll.user32
+        user.GetParent.restype, user.GetParent.argtypes = wintypes.HWND, [wintypes.HWND]
+        user.LoadImageW.restype = wintypes.HANDLE
+        user.LoadImageW.argtypes = [wintypes.HINSTANCE, wintypes.LPCWSTR, wintypes.UINT,
+                                    ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        user.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.HANDLE]
+        window = user.GetParent(self.winfo_id())
+        path = str(core.resource("assets/icon.ico"))
+        for kind, size in ((0, 32), (1, 64)):  # mala i duza ikona
+            handle = user.LoadImageW(None, path, 1, size, size, 0x10)
+            if handle:
+                user.SendMessageW(window, 0x80, kind, handle)  # WM_SETICON
 
     # ---------- watki ----------
     def pump(self):
