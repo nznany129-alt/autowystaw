@@ -20,7 +20,7 @@ HOME = Path(os.environ.get("APPDATA", str(Path.home()))) / "KowalClient"
 API = "https://api.modrinth.com/v2"
 AGENT = "KowalClient/1.0 (github.com/nznany129-alt/autowystaw)"
 REDIRECT = "http://localhost:8765"
-PERFORMANCE_PACK = ["fabric-api", "sodium", "lithium", "ferrite-core", "immediatelyfast", "entityculling"]
+PERFORMANCE_PACK = ["fabric-api", "sodium", "lithium", "ferrite-core", "immediatelyfast", "entityculling", "dynamic-fps"]
 DEFAULTS = {"version": "1.21.4", "ram": 4, "accent": "Fiolet", "client_id": "", "close_on_start": False}
 
 
@@ -36,8 +36,15 @@ def _read(path):
         return {}
 
 
+def auto_settings():
+    """Dobiera RAM i tryb lekki do komputera (dopoki sam czegos nie zapiszesz)."""
+    total = psutil.virtual_memory().total / 1024 ** 3
+    ram = 2 if total < 5 else 3 if total < 9 else 4
+    return {"ram": ram, "lite": (os.cpu_count() or 4) <= 4 or total < 7}
+
+
 def load_settings():
-    return {**DEFAULTS, **_read(HOME / "settings.json")}
+    return {**DEFAULTS, **auto_settings(), **_read(HOME / "settings.json")}
 
 
 def save_settings(settings):

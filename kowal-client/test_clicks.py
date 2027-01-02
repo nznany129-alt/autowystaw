@@ -24,6 +24,7 @@ core.download_mod = lambda *a: calls.append("download")
 core.search = lambda *a: [{"title": "Test", "description": "x", "project_id": "test"}]
 
 skins.fetch = lambda nick: (nick, Image.new("RGBA", (64, 64), (200, 100, 50, 255)), False)
+core.save_settings({"lite": False})
 window = gui.App()
 window.report_callback_exception = lambda kind, value, trace: errors.append(repr(value))
 
@@ -49,7 +50,7 @@ def click(text):
 
 
 wait()
-for name in ("\u25b6  GRAJ", "Dodaj profil", "Zainstaluj", "Zaloguj", "Wyloguj", "Mody", "Szukaj",
+for name in ("\u25b6  GRAJ", "Zainstaluj", "Lekki: WY\u0141", "Lekki: W\u0141", "Mody", "Szukaj",
              "Pobierz", "FPS", "\u2692 Kowal", "Pobierz", "Ustawienia", "Zapisz", "Start"):
     click(name)
 assert core.kowal_installed(core.KOWAL_MODS[0], "1.21.4"), "AutoCzat sie nie zainstalowal"
@@ -86,7 +87,18 @@ assert window.play_button.cget("state") == "disabled"
 window.game_tick(False)
 assert window.play_button.cget("text") == "\u25b6  GRAJ"
 assert not errors, errors
-assert calls.count("official") == 2, calls
+assert calls.count("official") == 1, calls
+# tryb lekki: uderzenie po kliknieciu dalej dziala
+click("Lekki: WY\u0141")
+forge = window.play_button.master
+while not isinstance(forge, gui.Forge):
+    forge = forge.master
+assert forge.lite
+forge.click(SimpleNamespace(x=int(488 * forge.k), y=int(200 * forge.k)))
+wait()
+wait()
+assert forge.hits == 1 and forge.time > 0, (forge.hits, forge.time)
+assert not errors, errors
 assert "download" in calls
 window.destroy()
 print("OK klikniecia", len(popups))

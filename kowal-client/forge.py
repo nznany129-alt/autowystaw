@@ -19,10 +19,10 @@ def graphics(accent, version, k):
 
 
 class Forge(tkinter.Canvas):
-    def __init__(self, parent, accent, scale, version, paused=lambda: False):
+    def __init__(self, parent, accent, scale, version, paused=lambda: False, lite=False):
         super().__init__(parent, width=round(scene.W * scale), height=round(scene.H * scale), bg="#0b0b10",
                          highlightthickness=0)
-        self.paused = paused
+        self.paused, self.lite, self.active = paused, lite, 0
         self.accent, self.k, self.frame, self.hits, self.time = accent, scale, 0, 0, 0
         self.sparks, self.meteors = [], []
         photo = lambda image: ImageTk.PhotoImage(image, master=self)
@@ -51,7 +51,7 @@ class Forge(tkinter.Canvas):
 
     def burst(self, amount, power=1.0):
         """Iskry jako swietlne smugi."""
-        amount = min(amount, max(0, 260 - len(self.sparks)))  # limit, zeby nie przycinalo
+        amount = min(amount, max(0, (30 if self.lite else 260) - len(self.sparks)))  # limit, zeby nie przycinalo
         for _ in range(amount):
             angle = random.uniform(math.pi * 1.02, math.pi * 1.98)
             speed = random.uniform(4, 14) * power
@@ -82,6 +82,7 @@ class Forge(tkinter.Canvas):
             self.combo = self.combo + 1 if self.time - self.last_hit < 30 else 1
             self.last_hit = self.time
             self.frame = 36  # od razu uderzenie
+            self.active = 45
             text = f"COMBO x{self.combo}!" if self.combo > 1 else f"Wykute uderzenia: {self.hits}"
             self.itemconfigure(self.counter, text=text,
                                fill="#ffd060" if self.combo > 1 else "#cfc6e6",
@@ -122,6 +123,10 @@ class Forge(tkinter.Canvas):
         if self.paused():  # gra dziala albo okno zminimalizowane: nie zabieramy procesora
             self.after(500, self.tick)
             return
+        if self.lite and not self.active:  # tryb lekki: nic sie nie rusza, dopoki nie klikniesz
+            self.after(100, self.tick)
+            return
+        self.active = max(0, self.active - 1)
         started = time.perf_counter()
         self.time += 1
         self.frame = (self.frame + 1) % 52
@@ -133,16 +138,16 @@ class Forge(tkinter.Canvas):
         if self.frame == 39:
             self.impact()
         self.effects()
-        if self.time % 3 == 0:  # zar unosi sie nad lawa
+        if not self.lite and self.time % 3 == 0:  # zar unosi sie nad lawa
             size = random.choice((2, 2, 3))
             item = self.box(random.randrange(scene.W), 266, size, size, random.choice(("#ffb020", "#ff6a00")))
             self.sparks.append([item, random.uniform(-0.5, 0.5), random.uniform(-2, -0.8), 60, 0, False])
-        if self.time % 6 == 0:  # dym z komina
+        if not self.lite and self.time % 6 == 0:  # dym z komina
             x = 798 + random.randint(-2, 6)
             item = self.create_oval(x * self.k, 112 * self.k, (x + 12) * self.k, 124 * self.k,
                                     fill="#4a3a5c", width=0, stipple="gray25")
             self.sparks.append([item, random.uniform(0.2, 0.9), -0.9, 55, 0, False])
-        if self.time % 140 == 20:  # spadajaca gwiazda
+        if not self.lite and self.time % 140 == 20:  # spadajaca gwiazda
             x, y = random.randrange(300, 780), random.randrange(10, 60)
             item = self.create_line(x * self.k, y * self.k, (x + 40) * self.k, (y - 16) * self.k,
                                     fill="#ffffff", width=2)
@@ -167,14 +172,14 @@ class Forge(tkinter.Canvas):
                 self.delete(meteor[0])
                 self.meteors.remove(meteor)
 
-        if self.time % 3 == 0:  # fala na lawie
+        if not self.lite and self.time % 3 == 0:  # fala na lawie
             colors = ("#c93c00", "#e84d00", "#ff6a00", "#ff8c1a", "#ffb020", "#ffd060")
             for i, item in enumerate(self.lava):
                 wave = math.sin(i * 0.55 + self.time * 0.09) + math.sin(i * 0.21 - self.time * 0.05)
                 self.itemconfigure(item, fill=colors[min(5, int((wave + 2) * 1.5))])
                 x1, _, x2, y2 = self.coords(item)
                 self.coords(item, x1, (267 + wave * 3) * self.k, x2, y2)
-        if self.time % 5 == 0:
+        if not self.lite and self.time % 5 == 0:
             for item in random.sample(self.stars, 6):
                 self.itemconfigure(item, fill=random.choice(("#ffffff", "#8a80ad", "#cfc6e6")))
         self.after(max(5, 33 - int((time.perf_counter() - started) * 1000)), self.tick)

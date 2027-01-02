@@ -4,7 +4,6 @@ import queue
 import sys
 import threading
 import time
-import webbrowser
 from tkinter import messagebox
 
 import customtkinter as ctk
@@ -25,7 +24,6 @@ class App(ctk.CTk):
     def __init__(self):
         super().__init__(fg_color=BG)
         self.settings = core.load_settings()
-        self.account = None
         self.jobs = queue.Queue()
         self.busy = False
         self.title("Kowal Client")
@@ -46,7 +44,8 @@ class App(ctk.CTk):
         self.page = "Start"
         self.game, self.since, self.process, self.play_button = "idle", 0, None, None
         self.build()
-        self.fade_in()
+        if not self.settings["lite"]:
+            self.fade_in()
         threading.Thread(target=self.watch_game, daemon=True).start()
         self.bind("<Configure>", self.resized)
         self.after(100, self.pump)
@@ -127,7 +126,7 @@ class App(ctk.CTk):
                 self.jobs.put(lambda r=running: self.game_tick(r))
             except Exception:  # podglad stanu gry nie moze wywalic programu
                 pass
-            time.sleep(3)
+            time.sleep(5)
 
     def set_game(self, state):
         self.game, self.since = state, time.time()
@@ -186,8 +185,6 @@ class App(ctk.CTk):
                           fg_color=self.accent if name == self.page else "transparent",
                           hover_color=CARD, command=lambda n=name: self.show(n))
             self.nav[name].pack(side="left", padx=2)
-        who = self.account["name"] if self.account else core.saved_account().get("name", "Gosc")
-        self.label(top, f"\u25cf {who}", 13, "#8888a0").pack(side="right", padx=20)
         ctk.CTkFrame(self, height=2, corner_radius=0, fg_color=self.accent).pack(side="top", fill="x")
 
         right = ctk.CTkFrame(self, fg_color=BG)
@@ -253,7 +250,7 @@ class App(ctk.CTk):
         ws = ctk.ScalingTracker.get_widget_scaling(self)
         scale = self.hero_scale = self.fit_scale()
         hero = Forge(self.content, self.accent, scale, self.settings["version"],
-                     lambda: self.game == "running" or self.state() == "iconic")
+                     lambda: self.game == "running" or self.state() == "iconic", self.settings["lite"])
         hero.pack()
         zoom = self.play_zoom = scale / ws  # przycisk rosnie razem ze scena
         play = ctk.CTkButton(hero, text="\u25b6  GRAJ", width=int(240 * zoom), height=int(62 * zoom),
@@ -263,16 +260,17 @@ class App(ctk.CTk):
         hero.create_window(36 * scale, 212 * scale, anchor="w", window=play)
         self.play_button = play
         self.refresh_play()
-        self.pulse()
+        if not self.settings["lite"]:
+            self.pulse()
 
         row = ctk.CTkFrame(self.content, fg_color="transparent")
         row.pack(fill="both", expand=True, pady=(10, 4))
-        self.tile(row, "Konto premium", "Logowanie Microsoft", [("Zaloguj", self.login), ("Wyloguj", self.logout)])
-        self.tile(row, "Tryb goscia", "Gra przez oficjalny\nlauncher", [("Dodaj profil", self.official)])
-        self.tile(row, "Paczka FPS", "Sodium, Lithium\ni reszta", [("Zainstaluj", self.pack_fps)])
+        self.tile(row, "Paczka FPS", "Sodium, Lithium i reszta.\nWi\u0119cej FPS w grze.", [("Zainstaluj", self.pack_fps)])
+        lite = "Lekki: W\u0141" if self.settings["lite"] else "Lekki: WY\u0141"
+        self.tile(row, "Tryb lekki", "Wy\u0142\u0105cza animacje launchera\nna s\u0142abszym komputerze.", [(lite, self.toggle_lite)])
 
     def tile(self, parent, title, text, buttons):
-        icon = {"Konto premium": "\u2605", "Tryb goscia": "\u2692", "Paczka FPS": "\u26a1"}.get(title, "\u25c6")
+        icon = {"Tryb lekki": "\u2605", "Paczka FPS": "\u26a1"}.get(title, "\u25c6")
         frame = ctk.CTkFrame(parent, fg_color=CARD, corner_radius=18, border_width=2, border_color="#26263a")
         frame.pack(side="left", fill="both", expand=True, padx=5)
         frame.bind("<Enter>", lambda _: frame.configure(border_color=self.accent))
@@ -302,46 +300,14 @@ class App(ctk.CTk):
         if alpha < 1.0:
             self.after(20, lambda: self.fade_in(alpha + 0.08))
 
-    def login(self):
-        client_id = self.settings["client_id"].strip()
-        if not client_id:
-            self.done("Logowanie w Kowal Client wymaga Client ID (Ustawienia).\n\n"
-                      "Bez niego kliknij GRAJ: dodam profil do oficjalnego Minecraft Launchera.")
-            return
-        self.log("Dokoncz logowanie w przegladarce...")
-        self.run(lambda: core.login(client_id, webbrowser.open), self.logged_in)
-
-    def logged_in(self, account):
-        self.account = account
-        self.build()
-        self.log(f"Zalogowano jako {account['name']}.")
-
-    def logout(self):
-        core.logout()
-        self.account = None
-        self.build()
+    def toggle_lite(self):
+        self.settings["lite"] = not self.settings["lite"]
+        core.save_settings(self.settings)
+        self.render_page()
 
     def play(self):
-        settings = dict(self.settings)
-        if not core.saved_account() or not settings["client_id"].strip():
-            # Bez logowania: gra startuje z oficjalnego launchera
-            self.official()
-            return
-
-        def work():
-            account = self.account or core.refresh(settings["client_id"].strip())
-            return account, core.play(settings, account, self.log)
-
-        def started(result):
-            account, self.process = result
-            self.account = account
-            self.set_game("launching")
-            if settings["close_on_start"]:
-                self.destroy()
-
-        if not self.busy:
-            self.set_game("starting")
-        self.run(work, started)
+        # gra startuje z oficjalnego launchera, ktory sprawdza konto
+        self.official()
 
     def official(self):
         settings = dict(self.settings)
@@ -409,20 +375,8 @@ class App(ctk.CTk):
         accent.set(self.settings["accent"])
         accent.pack(anchor="w", padx=16, pady=(0, 8))
 
-        card = self.card()
-        self.label(card, "Client ID aplikacji Microsoft (do logowania premium)").pack(anchor="w", padx=16, pady=(8, 2))
-        client = ctk.CTkEntry(card, placeholder_text="00000000-0000-0000-0000-000000000000")
-        if self.settings["client_id"]:
-            client.insert(0, self.settings["client_id"])
-        client.pack(fill="x", padx=16, pady=(0, 8))
-        close = ctk.CTkSwitch(card, text="Zamknij launcher po starcie gry", progress_color=self.accent)
-        if self.settings["close_on_start"]:
-            close.select()
-        close.pack(anchor="w", padx=16, pady=(0, 8))
-
         def save():
-            self.settings.update(version=version.get(), ram=int(ram.get()), accent=accent.get(),
-                                 client_id=client.get().strip(), close_on_start=bool(close.get()))
+            self.settings.update(version=version.get(), ram=int(ram.get()), accent=accent.get())
             core.save_settings(self.settings)
             self.build()
             self.log("Zapisano.")
